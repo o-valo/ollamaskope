@@ -1,5 +1,58 @@
 # Änderungen
 
+## 1.2.0 – 03.12.2026
+
+- **Reiter „Chat“.** Modell wählen, Frage tippen, Antwort erscheint im Tippen.
+  `POST /api/chat` reicht Ollamas NDJSON-Zeilen sofort weiter, statt die ganze
+  Antwort zu sammeln. Die Modellliste kommt vom oben gewählten Endpunkt; der
+  Verlauf liegt im Browser **je Endpunkt getrennt** und übersteht ein Neuladen.
+  Ein Endpunktwechsel füllt die Liste neu, nimmt den dortigen Chat wieder auf
+  (Modell inklusive) und beendet eine noch laufende Antwort des alten
+  Endpunkts sauber. „Neuer Chat“ beginnt beim aktuellen Endpunkt von vorn,
+  „Stoppen“ bricht den Strom ab. Enter sendet, Shift+Enter macht eine neue
+  Zeile.
+- Der Chat blockiert nichts: der Dienst ist threaded, ein langer Strom belegt
+  nur seinen eigenen Thread, und die Oberfläche wartet asynchron. Andere
+  Reiter, Modelle und Importe bleiben während einer Antwort bedienbar.
+- Der Verlauf wird geprüft (Rollen, Länge, höchstens 100 Nachrichten); Fehler
+  des Endpunkts reisen nach den Kopfzeilen als `{"error": …}` im Strom mit.
+- **Löschen fragt wirklich nach.** Der Bestätigungsdialog setzt keinen Fokus
+  mehr auf den Löschknopf: „Löschen bestätigen“ ist kurz gesperrt, die
+  Eingabetaste löst nichts aus, und erst „Abbrechen“ oder „Löschen bestätigen“
+  schickt `/api/delete`. Ein versehentlicher Klick mit Enter kann damit kein
+  Modell mehr entfernen.
+- Tests auf 48 erweitert (`/api/chat` im Ollama-Ersatz).
+
+## 1.1.1 – 03.12.2026
+
+- **Import abbrechen.** Jeder laufende Auftrag im Reiter „Importieren“ hat einen
+  Knopf „Abbrechen“. `POST /api/importieren/abbrechen` mit der Auftragsnummer
+  trennt die Verbindung zu Ollama; der Auftrag endet als „abgebrochen“ statt
+  weiterzulaufen und wird dann aus der Liste entfernt, statt als Zeile stehen
+  zu bleiben. Beendete Aufträge bleiben unberührt, ein zweiter Aufruf ist
+  gefahrlos. Dafür liest der Import-Thread den Pull über eine eigene Verbindung
+  (`http.client`), die sich von außen schließen lässt.
+- **Installer holt von GitHub.** `get.sh` lädt ohne weitere Angaben das Archiv
+  des Zweigs `main` von `github.com/o-valo/ollamaskope` und installiert damit
+  immer die neueste Fassung; `--quelle` bleibt für lokale Testpakete.
+- Tests auf 45 erweitert (Abbruch mitten im Pull gegen `tests/fake-ollama.py`,
+  dort jetzt ein absichtlich langsamer Pull).
+
+## 1.1.0 – 03.12.2026
+
+- **Reiter „Importieren“.** Modellnamen aus der Liste auf ollama.com eintragen
+  (z. B. `flint-1.1:latest`), Ziel-Endpunkt wählen, fertig. Der Pull läuft als
+  `/api/pull` in einem eigenen Thread: `POST /api/importieren` antwortet sofort
+  mit `202` und einer Auftragsnummer, `GET /api/importieren` liefert den Stand.
+  Prozent und Größe stehen im Reiter, die übrige Seite bleibt bedienbar.
+- Import nur auf Endpunkten mit `"schreiben": true`; der Modellname wird wie
+  überall geprüft. Läuft derselbe Import bereits, kommt der vorhandene Auftrag
+  zurück statt eines zweiten Pulls.
+- Beendete Aufträge werden nach 12 Stunden bzw. ab 20 Einträgen aufgeräumt;
+  ein hängender Pull endet nach einer Stunde mit Fehler.
+- Die Seite hat jetzt zwei Reiter: **Modelle** (bisheriger Inhalt) und
+  **Importieren**. Tests auf 43 erweitert (Import gegen `tests/fake-ollama.py`).
+
 ## 1.0.1 – 24.11.2026
 
 Nur die Modelliste im Browser betroffen, am Server und an den API-Pfaden ändert

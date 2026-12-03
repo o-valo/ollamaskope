@@ -86,7 +86,8 @@ const TEXTE = {
     "loeschen.text1": "Das Modell",
     "loeschen.text2": "wird mit seinen Dateien vom Endpunkt entfernt. Das lässt sich nicht rückgängig machen.",
     "loeschen.abbrechen": "Abbrechen",
-    "loeschen.ja": "Ja, löschen",
+    "loeschen.ja": "Löschen bestätigen",
+    "loeschen.wahl": "Nichts passiert, bis du unten „Abbrechen“ oder „Löschen bestätigen“ wählst. Die Eingabetaste löst nichts aus.",
     "loeschen.ok": "{0} gelöscht.",
     "ausroll.titel": "Modell ausrollen",
     "ausroll.von": "von",
@@ -138,6 +139,41 @@ const TEXTE = {
     "erz.hinweis": "Hinweis: {0}",
     "kopie.ok": "Modelfile kopiert.",
     "kopie.fehler": "Kopieren nicht möglich – Text markieren und selbst kopieren.",
+    "reiter.modelle": "Modelle",
+    "reiter.import": "Importieren",
+    "import.titel": "Modell importieren",
+    "import.hinweis": 'Namen aus der <a href="https://ollama.com/library" target="_blank" rel="noopener">Modellliste von ollama.com</a> übernehmen, z. B. <code>flint-1.1:latest</code>. Der Import läuft auf dem Endpunkt weiter – auch wenn der Reiter geschlossen oder ein anderes Modell angesehen wird.',
+    "import.name": "Modellname",
+    "import.namePlatzhalter": "flint-1.1:latest",
+    "import.endpunkt": "Ziel-Endpunkt",
+    "import.start": "Importieren",
+    "import.nameFehlt": "Bitte einen Modellnamen angeben.",
+    "import.zielFehlt": "Kein Endpunkt mit Schreibrecht eingetragen.",
+    "import.gesperrt": "Dieser Endpunkt ist schreibgeschützt – Import gesperrt.",
+    "import.gestartet": "{0} wird auf {1} importiert …",
+    "import.laeuft": "läuft",
+    "import.fertig": "fertig",
+    "import.fehler": "Fehler",
+    "import.leer": "Noch kein Import in dieser Sitzung.",
+    "import.abgebrochen": "abgebrochen",
+    "import.abbruchLaeuft": "wird abgebrochen",
+    "import.abbrechen": "Abbrechen",
+    "import.abbruchAngefordert": "Import von {0} wird abgebrochen …",
+    "import.abbruchFertig": "{0} ist bereits fertig – nichts abzubrechen.",
+    "reiter.chat": "Chat",
+    "chat.titel": "Chat",
+    "chat.hinweis": "Fragt das gewählte Modell auf dem oben eingestellten Endpunkt – nach einem Wechsel des Endpunkts wird die Modellliste neu gefüllt und der dortige Chat wieder aufgenommen. Der Verlauf liegt im Browser bei diesem Endpunkt und übersteht ein Neuladen; „Neuer Chat“ beginnt beim aktuellen Endpunkt von vorn.",
+    "chat.modell": "Modell",
+    "chat.modellFehlt": "Kein Modell auf diesem Endpunkt.",
+    "chat.platzhalter": "Frage eingeben – Enter sendet, Shift+Enter macht eine neue Zeile",
+    "chat.senden": "Senden",
+    "chat.stoppen": "Stoppen",
+    "chat.neu": "Neuer Chat",
+    "chat.leer": "Noch keine Nachricht – einfach unten tippen.",
+    "chat.denkt": "{0} antwortet …",
+    "chat.gestoppt": "Antwort gestoppt.",
+    "chat.du": "Du",
+    "chat.keinEndpunkt": "Kein Endpunkt gewählt.",
     "start.fehler": "Endpunkte nicht ladbar: {0}",
   },
   en: {
@@ -220,7 +256,8 @@ const TEXTE = {
     "loeschen.text1": "The model",
     "loeschen.text2": "is removed from the endpoint together with its files. This cannot be undone.",
     "loeschen.abbrechen": "Cancel",
-    "loeschen.ja": "Yes, delete",
+    "loeschen.ja": "Confirm delete",
+    "loeschen.wahl": "Nothing happens until you choose “Cancel” or “Confirm delete” below. The Enter key does nothing.",
     "loeschen.ok": "{0} deleted.",
     "ausroll.titel": "Roll out model",
     "ausroll.von": "from",
@@ -272,6 +309,41 @@ const TEXTE = {
     "erz.hinweis": "Note: {0}",
     "kopie.ok": "Modelfile copied.",
     "kopie.fehler": "Copying failed – select the text and copy it yourself.",
+    "reiter.modelle": "Models",
+    "reiter.import": "Import",
+    "import.titel": "Import a model",
+    "import.hinweis": 'Take the name from the <a href="https://ollama.com/library" target="_blank" rel="noopener">ollama.com model library</a>, e.g. <code>flint-1.1:latest</code>. The import keeps running on the endpoint even if you close this tab or look at other models.',
+    "import.name": "Model name",
+    "import.namePlatzhalter": "flint-1.1:latest",
+    "import.endpunkt": "Target endpoint",
+    "import.start": "Import",
+    "import.nameFehlt": "Please enter a model name.",
+    "import.zielFehlt": "No endpoint with write access configured.",
+    "import.gesperrt": "This endpoint is read-only – import locked.",
+    "import.gestartet": "Importing {0} on {1} …",
+    "import.laeuft": "running",
+    "import.fertig": "done",
+    "import.fehler": "failed",
+    "import.leer": "No import yet in this session.",
+    "import.abgebrochen": "cancelled",
+    "import.abbruchLaeuft": "cancelling",
+    "import.abbrechen": "Cancel",
+    "import.abbruchAngefordert": "Cancelling import of {0} …",
+    "import.abbruchFertig": "{0} has already finished – nothing to cancel.",
+    "reiter.chat": "Chat",
+    "chat.titel": "Chat",
+    "chat.hinweis": "Asks the selected model on the endpoint chosen above – after switching the endpoint the model list is refilled and that endpoint's chat is resumed. The history is stored in your browser per endpoint and survives a reload; “New chat” starts over on the current endpoint.",
+    "chat.modell": "Model",
+    "chat.modellFehlt": "No model on this endpoint.",
+    "chat.platzhalter": "Type a question – Enter sends, Shift+Enter starts a new line",
+    "chat.senden": "Send",
+    "chat.stoppen": "Stop",
+    "chat.neu": "New chat",
+    "chat.leer": "No message yet – just type below.",
+    "chat.denkt": "{0} is answering …",
+    "chat.gestoppt": "Answer stopped.",
+    "chat.du": "You",
+    "chat.keinEndpunkt": "No endpoint selected.",
     "start.fehler": "Cannot load endpoints: {0}",
   },
 };
@@ -326,6 +398,11 @@ function spracheAnwenden() {
     zeichnen();
     schreibrechteAnwenden();
   }
+  importEndpunkteFuellen();
+  importZeichnen();
+  chatModelleFuellen();
+  chatSendenKnoepfe();
+  chatZeichnen();
   const dialog = $("endpunkt-dialog");
   if (dialog && dialog.open) epListeZeichnen();
 }
@@ -568,6 +645,465 @@ async function endpunktEntfernen() {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Reiter
+// ---------------------------------------------------------------------------
+const REITER = ["modelle", "import", "chat"];
+let aktiverReiter = "modelle";
+
+function reiterWechseln(name) {
+  if (!REITER.includes(name)) name = "modelle";
+  aktiverReiter = name;
+  for (const knopf of document.querySelectorAll(".reiter-knopf")) {
+    const aktiv = knopf.dataset.reiter === name;
+    knopf.classList.toggle("aktiv", aktiv);
+    knopf.setAttribute("aria-selected", aktiv ? "true" : "false");
+    knopf.tabIndex = aktiv ? 0 : -1;
+  }
+  for (const inhalt of document.querySelectorAll(".reiter-inhalt")) {
+    inhalt.hidden = inhalt.id !== `reiter-${name}`;
+  }
+  if (name === "import") importeLaden();
+  if (name === "chat") {
+    chatModelleFuellen();
+    chatZeichnen();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Import (Pull) — läuft auf dem Server, hier nur anstoßen und ablesen
+// ---------------------------------------------------------------------------
+const importZustand = { liste: [] };
+
+function importEndpunkteFuellen() {
+  const auswahl = $("import-endpunkt");
+  if (!auswahl) return;
+  auswahl.innerHTML = "";
+  for (const ep of zustand.endpunkte) {
+    const option = document.createElement("option");
+    option.value = ep.id;
+    option.textContent = ep.name + (ep.schreiben ? "" : t("ep.nurLesen"));
+    auswahl.append(option);
+  }
+  const vorher = auswahl.dataset.gewaehlt || "";
+  const gemerkt = zustand.endpunkte.some((ep) => ep.id === vorher)
+    ? vorher
+    : zustand.endpunkt && zustand.endpunkte.some((ep) => ep.id === zustand.endpunkt)
+      ? zustand.endpunkt
+      : (zustand.endpunkte[0]?.id ?? "");
+  auswahl.value = gemerkt;
+  auswahl.dataset.gewaehlt = gemerkt;
+  importRechteAnwenden();
+}
+
+function importRechteAnwenden() {
+  const knopf = $("import-start");
+  if (!knopf) return;
+  const ep = zustand.endpunkte.find((eintrag) => eintrag.id === $("import-endpunkt").value);
+  const gesperrt = !ep || !ep.schreiben;
+  knopf.disabled = gesperrt;
+  knopf.title = gesperrt ? t("import.gesperrt") : "";
+  $("import-gesperrt").hidden = !gesperrt;
+}
+
+function importZeichnen() {
+  const liste = $("import-liste");
+  if (!liste) return;
+  liste.innerHTML = "";
+  if (!importZustand.liste.length) {
+    const leer = document.createElement("li");
+    leer.className = "import-leer";
+    leer.textContent = t("import.leer");
+    liste.append(leer);
+    return;
+  }
+  for (const auftrag of importZustand.liste) {
+    const prozent = Number.isFinite(auftrag.prozent) ? auftrag.prozent : null;
+    const zustandText = auftrag.zustand === "laeuft"
+      ? t("import.laeuft")
+      : auftrag.zustand === "abbruch"
+        ? t("import.abbruchLaeuft")
+        : auftrag.zustand === "fertig"
+          ? t("import.fertig")
+          : auftrag.zustand === "abgebrochen"
+            ? t("import.abgebrochen")
+            : t("import.fehler");
+    const details = auftrag.gesamt
+      ? `${groesse(auftrag.fertig)} / ${groesse(auftrag.gesamt)}`
+      : "";
+    const zeile = document.createElement("li");
+    zeile.className = "import-eintrag";
+    zeile.dataset.zustand = auftrag.zustand;
+    zeile.innerHTML = `
+      <div class="import-kopf">
+        <code>${esc(auftrag.modell)}</code>
+        <span class="unter">${esc(auftrag.endpunkt_name)}</span>
+        <span class="import-zustand ${esc(auftrag.zustand)}">${esc(zustandText)}</span>
+        ${auftrag.zustand === "laeuft" || auftrag.zustand === "abbruch"
+          ? `<button class="knopf klein gefahr-leise import-abbruch" type="button"
+               data-abbruch="${esc(auftrag.id)}" ${auftrag.zustand === "abbruch" ? "disabled" : ""}
+             >${esc(t("import.abbrechen"))}</button>`
+          : ""}
+      </div>
+      ${prozent === null ? "" : `<div class="import-balken"><span style="width:${prozent}%"></span></div>`}
+      <p class="unter">${esc([auftrag.status, prozent === null ? "" : `${prozent} %`, details]
+        .filter(Boolean).join(" · "))}</p>
+      ${auftrag.fehler ? `<p class="fehler">${esc(auftrag.fehler)}</p>` : ""}
+    `;
+    liste.append(zeile);
+  }
+}
+
+async function importeLaden() {
+  try {
+    const daten = await anfrage("/api/importieren");
+    const vorher = new Map(importZustand.liste.map((auftrag) => [auftrag.id, auftrag.zustand]));
+    importZustand.liste = daten.importe || [];
+    importZeichnen();
+    if (importZustand.liste.some((auftrag) =>
+      auftrag.zustand === "fertig" &&
+      vorher.get(auftrag.id) === "laeuft" &&
+      auftrag.endpunkt === zustand.endpunkt)) {
+      await modelleLaden();
+    }
+  } catch {
+    // Der nächste Takt versucht es erneut; kein Popup für einen Nebenschauplatz.
+  }
+}
+
+async function importStarten() {
+  const modell = $("import-name").value.trim();
+  const endpunkt = $("import-endpunkt").value;
+  const fehler = $("import-fehler");
+  fehler.hidden = true;
+  if (!modell) {
+    fehler.textContent = t("import.nameFehlt");
+    fehler.hidden = false;
+    return;
+  }
+  if (!endpunkt) {
+    fehler.textContent = t("import.zielFehlt");
+    fehler.hidden = false;
+    return;
+  }
+  $("import-start").disabled = true;
+  try {
+    const daten = await anfrage("/api/importieren", {
+      method: "POST",
+      body: JSON.stringify({ endpunkt, modell }),
+    });
+    const zielName = zustand.endpunkte.find((ep) => ep.id === endpunkt)?.name || endpunkt;
+    toast(t("import.gestartet", modell, zielName));
+    $("import-name").value = "";
+    importZustand.liste = [daten.auftrag, ...importZustand.liste];
+    importZeichnen();
+  } catch (ausnahme) {
+    fehler.textContent = String(ausnahme.message || ausnahme);
+    fehler.hidden = false;
+  } finally {
+    importRechteAnwenden();
+  }
+}
+
+async function importAbbrechen(kennung) {
+  try {
+    const daten = await anfrage("/api/importieren/abbrechen", {
+      method: "POST",
+      body: JSON.stringify({ id: kennung }),
+    });
+    const auftrag = daten.auftrag;
+    const stelle = importZustand.liste.findIndex((eintrag) => eintrag.id === kennung);
+    if (stelle >= 0) importZustand.liste[stelle] = auftrag;
+    else importZustand.liste.unshift(auftrag);
+    importZeichnen();
+    const laeuft = auftrag.zustand === "abbruch" || auftrag.zustand === "laeuft";
+    toast(laeuft ? t("import.abbruchAngefordert", auftrag.modell) : t("import.abbruchFertig", auftrag.modell));
+  } catch (ausnahme) {
+    toast(String(ausnahme.message || ausnahme), "fehler");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Chat — Frage hinein, Antwort zeilenweise vom Dienst zurück
+// ---------------------------------------------------------------------------
+const chatZustand = { nachrichten: [], modell: "", laeuft: false, abbrecher: null };
+const CHAT_VERLAUF_SCHLUESSEL = "ollamaskope-chat-verlauf";
+// Mehr schickt der Dienst ohnehin nicht an Ollama weiter (CHAT_MAX_NACHRICHTEN).
+const CHAT_VERLAUF_MAX = 100;
+// Je Endpunkt ein eigener Chat: hin und zurück wechseln verliert nichts.
+let chatSpeicher = {};
+let chatBereit = false;
+
+function chatModellName(eintrag) {
+  return String(eintrag.name || eintrag.model || "");
+}
+
+function chatEndpunktZeigen() {
+  const feld = $("chat-endpunkt");
+  if (!feld) return;
+  const ep = aktuellerEndpunkt();
+  feld.textContent = ep ? ep.name : "";
+  feld.title = ep ? ep.url : "";
+}
+
+function chatModelleFuellen() {
+  const auswahl = $("chat-modell");
+  if (!auswahl) return;
+  chatEndpunktZeigen();
+  const gemerkt = chatZustand.modell || auswahl.value || "";
+  const namen = zustand.modelle.map(chatModellName).filter(Boolean);
+  auswahl.innerHTML = "";
+  if (!namen.length) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = t("chat.modellFehlt");
+    auswahl.append(option);
+    auswahl.disabled = true;
+    chatZustand.modell = "";
+    chatSendenKnoepfe();
+    return;
+  }
+  for (const name of namen) {
+    const option = document.createElement("option");
+    option.value = name;
+    option.textContent = name;
+    auswahl.append(option);
+  }
+  auswahl.disabled = false;
+  auswahl.value = namen.includes(gemerkt) ? gemerkt : namen[0];
+  chatZustand.modell = auswahl.value;
+  chatSendenKnoepfe();
+}
+
+// Eine Nachricht aus dem Browser – nur, was die Oberfläche selbst geschrieben
+// hat; fremde oder kaputte Einträge fallen still weg.
+function chatNachrichtPruefen(eintrag) {
+  if (!eintrag || typeof eintrag.content !== "string") return null;
+  if (eintrag.role !== "user" && eintrag.role !== "assistant") return null;
+  const nachricht = { role: eintrag.role, content: eintrag.content };
+  if (eintrag.role === "assistant" && eintrag.modell) {
+    nachricht.modell = String(eintrag.modell);
+  }
+  return nachricht;
+}
+
+function chatEintragPruefen(roh) {
+  if (!roh || !Array.isArray(roh.nachrichten)) return null;
+  return {
+    nachrichten: roh.nachrichten
+      .map(chatNachrichtPruefen)
+      .filter(Boolean)
+      .slice(-CHAT_VERLAUF_MAX),
+    modell: typeof roh.modell === "string" ? roh.modell : "",
+  };
+}
+
+// Den Stand aus dem Browser zurückholen: je Endpunkt ein Chat.
+function chatVerlaufLaden() {
+  let roh = null;
+  try {
+    roh = JSON.parse(localStorage.getItem(CHAT_VERLAUF_SCHLUESSEL) || "null");
+  } catch {
+    roh = null;
+  }
+  chatSpeicher = {};
+  if (roh && roh.endpunkte && typeof roh.endpunkte === "object") {
+    for (const [id, eintrag] of Object.entries(roh.endpunkte)) {
+      const geprueft = chatEintragPruefen(eintrag);
+      if (geprueft) chatSpeicher[id] = geprueft;
+    }
+  } else if (roh && Array.isArray(roh.nachrichten) && zustand.endpunkt) {
+    // Frühere Fassung ohne Endpunkte: gehört zum zuletzt gewählten Endpunkt.
+    const geprueft = chatEintragPruefen(roh);
+    if (geprueft) chatSpeicher[zustand.endpunkt] = geprueft;
+  }
+  chatBereit = true;
+  chatVerlaufAnwenden();
+}
+
+// Den Chat des aktuell gewählten Endpunkts in die Anzeige holen.
+function chatVerlaufAnwenden() {
+  const eintrag = chatSpeicher[zustand.endpunkt];
+  chatZustand.nachrichten = eintrag ? eintrag.nachrichten.slice() : [];
+  chatZustand.modell = eintrag && eintrag.modell ? eintrag.modell : "";
+  chatFehler(null);
+}
+
+function chatVerlaufSpeichern() {
+  if (!chatBereit || !zustand.endpunkt) return;
+  chatSpeicher[zustand.endpunkt] = {
+    nachrichten: chatZustand.nachrichten.slice(-CHAT_VERLAUF_MAX),
+    modell: chatZustand.modell,
+  };
+  try {
+    localStorage.setItem(
+      CHAT_VERLAUF_SCHLUESSEL,
+      JSON.stringify({ version: 2, endpunkte: chatSpeicher })
+    );
+  } catch {
+    // Speicher voll oder gesperrt: der Verlauf lebt dann nur in dieser Seite.
+  }
+}
+
+// Ein neuer Chat beginnt beim aktuellen Endpunkt wieder bei null.
+function chatNeu() {
+  chatZustand.nachrichten = [];
+  chatVerlaufSpeichern();
+  chatZeichnen();
+  $("chat-text").focus();
+}
+
+function chatZeichnen() {
+  const verlauf = $("chat-verlauf");
+  if (!verlauf) return;
+  verlauf.innerHTML = "";
+  if (!chatZustand.nachrichten.length) {
+    const leer = document.createElement("p");
+    leer.className = "leer chat-leer";
+    leer.textContent = t("chat.leer");
+    verlauf.append(leer);
+    return;
+  }
+  for (const nachricht of chatZustand.nachrichten) {
+    const block = document.createElement("div");
+    block.className = `chat-nachricht ${nachricht.role}`;
+    const rolle = document.createElement("span");
+    rolle.className = "chat-rolle";
+    rolle.textContent = nachricht.role === "user"
+      ? t("chat.du")
+      : (nachricht.modell || chatZustand.modell || t("chat.modell"));
+    const text = document.createElement("p");
+    text.textContent = nachricht.content;
+    block.append(rolle, text);
+    verlauf.append(block);
+  }
+  verlauf.scrollTop = verlauf.scrollHeight;
+}
+
+function chatFehler(text) {
+  const feld = $("chat-fehler");
+  if (!feld) return;
+  feld.textContent = text || "";
+  feld.hidden = !text;
+}
+
+function chatSendenKnoepfe() {
+  const knopf = $("chat-senden");
+  if (!knopf) return;
+  const laeuft = chatZustand.laeuft;
+  knopf.textContent = t(laeuft ? "chat.stoppen" : "chat.senden");
+  knopf.classList.toggle("gefahr-leise", laeuft);
+  knopf.classList.toggle("primaer", !laeuft);
+  knopf.disabled = !laeuft && !$("chat-modell").value;
+}
+
+// Eine NDJSON-Zeile von Ollama in die laufende Antwort übernehmen.
+function chatZeile(zeile, antwort) {
+  if (!zeile.trim()) return;
+  let stand;
+  try {
+    stand = JSON.parse(zeile);
+  } catch {
+    return;
+  }
+  if (stand.error) {
+    chatFehler(String(stand.error));
+    return;
+  }
+  const stueck = stand.message && stand.message.content;
+  if (stueck) {
+    antwort.content += String(stueck);
+    chatZeichnen();
+  }
+}
+
+async function chatSenden() {
+  if (chatZustand.laeuft) {
+    if (chatZustand.abbrecher) chatZustand.abbrecher.abort();
+    return;
+  }
+  const feld = $("chat-text");
+  const text = feld.value.trim();
+  if (!text) return;
+  const modell = $("chat-modell").value;
+  if (!zustand.endpunkt) {
+    toast(t("chat.keinEndpunkt"), "fehler");
+    return;
+  }
+  if (!modell) {
+    toast(t("chat.modellFehlt"), "fehler");
+    return;
+  }
+
+  chatZustand.modell = modell;
+  chatZustand.nachrichten.push({ role: "user", content: text });
+  const antwort = { role: "assistant", content: "", modell };
+  chatZustand.nachrichten.push(antwort);
+  feld.value = "";
+  chatFehler(null);
+  chatZeichnen();
+
+  chatZustand.laeuft = true;
+  const steuerung = new AbortController();
+  chatZustand.abbrecher = steuerung;
+  chatSendenKnoepfe();
+  const status = $("chat-status");
+  status.textContent = t("chat.denkt", modell);
+  status.hidden = false;
+
+  try {
+    const roh = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "X-Anfrage": "ollamaskope", "Content-Type": "application/json" },
+      body: JSON.stringify({
+        endpunkt: zustand.endpunkt,
+        modell,
+        nachrichten: chatZustand.nachrichten.slice(0, -1),
+      }),
+      signal: steuerung.signal,
+    });
+    if (!roh.ok) {
+      // Vor dem Datenstrom antwortet der Dienst mit JSON – Fehler von hier.
+      const rumpf = await roh.text();
+      let meldung = rumpf.trim();
+      try {
+        meldung = JSON.parse(rumpf).fehler || meldung;
+      } catch {
+        // Klartext bleibt Klartext.
+      }
+      throw new Error(meldung || `HTTP ${roh.status}`);
+    }
+    const leser = roh.body.getReader();
+    const dekoder = new TextDecoder();
+    let rest = "";
+    for (;;) {
+      const { value, done } = await leser.read();
+      if (done) break;
+      rest += dekoder.decode(value, { stream: true });
+      const zeilen = rest.split("\n");
+      rest = zeilen.pop();
+      for (const zeile of zeilen) chatZeile(zeile, antwort);
+    }
+    if (rest.trim()) chatZeile(rest, antwort);
+  } catch (ausnahme) {
+    if (ausnahme.name === "AbortError") {
+      // Ein bewusstes Stoppen ist kein Fehler: kurze Meldung, kein roter Text.
+      toast(t("chat.gestoppt"));
+      if (!antwort.content) chatZustand.nachrichten.pop();
+    } else {
+      chatFehler(String(ausnahme.message || ausnahme));
+      if (!antwort.content) chatZustand.nachrichten.pop();
+    }
+  } finally {
+    chatZustand.laeuft = false;
+    chatZustand.abbrecher = null;
+    $("chat-status").hidden = true;
+    chatSendenKnoepfe();
+    chatZeichnen();
+    chatVerlaufSpeichern();
+  }
+}
+
 async function modelleLaden() {
   const ep = aktuellerEndpunkt();
   if (!ep) return;
@@ -599,6 +1135,7 @@ async function modelleLaden() {
   }
   zeichnen();
   schreibrechteAnwenden();
+  chatModelleFuellen();
 }
 
 function sortWert(modell, feld) {
@@ -944,6 +1481,8 @@ async function abhaengigkeitenZeigen(modell) {
   }
 }
 
+let loeschFreigabe = null;
+
 function loeschenOeffnen(modell) {
   if (!modell) return;
   if (!schreibbar()) {
@@ -952,16 +1491,23 @@ function loeschenOeffnen(modell) {
   }
   zustand.loeschModell = modell;
   $("loeschen-modell").textContent = modell;
-  $("loeschen-ja").disabled = false;
+  $("loeschen-ja").disabled = true;
   $("loeschen-fehler").hidden = true;
-  $("loeschen-dialog").showModal();
-  $("loeschen-ja").focus();
+  const dialog = $("loeschen-dialog");
+  dialog.showModal();
+  // Kein Knopf bekommt den Fokus: erst eine bewusste Auswahl löst etwas aus.
+  dialog.focus();
+  clearTimeout(loeschFreigabe);
+  loeschFreigabe = setTimeout(() => {
+    $("loeschen-ja").disabled = false;
+  }, 700);
 }
 
 async function loeschen() {
   const ep = aktuellerEndpunkt();
   const modell = zustand.loeschModell;
   if (!ep || !modell) return;
+  if ($("loeschen-ja").disabled) return;
   $("loeschen-ja").disabled = true;
   try {
     await anfrage("/api/loeschen", {
@@ -1112,9 +1658,23 @@ async function start() {
     toast(t("start.fehler", fehler.message || fehler), "fehler");
     return;
   }
+  chatVerlaufLaden();
+  chatEndpunktZeigen();
 
   $("endpunkt").addEventListener("change", async (ereignis) => {
-    zustand.endpunkt = ereignis.target.value;
+    const neuerEndpunkt = ereignis.target.value;
+    if (zustand.endpunkt !== neuerEndpunkt) {
+      // Ein laufender Chat gehört zum alten Endpunkt; er wird sauber beendet,
+      // dann kommt der Chat des neuen Endpunkts in die Anzeige.
+      if (chatZustand.laeuft && chatZustand.abbrecher) chatZustand.abbrecher.abort();
+      chatVerlaufSpeichern();
+      zustand.endpunkt = neuerEndpunkt;
+      chatVerlaufAnwenden();
+      chatZeichnen();
+    }
+    zustand.endpunkt = neuerEndpunkt;
+    $("import-endpunkt").dataset.gewaehlt = zustand.endpunkt;
+    importEndpunkteFuellen();
     zustand.modelfileModell = null;
     $("modelfile").value = "";
     $("modelfile-name").textContent = "";
@@ -1122,6 +1682,7 @@ async function start() {
     $("log").hidden = true;
     localStorage.setItem("ollamaskope-endpunkt", zustand.endpunkt);
     await modelleLaden();
+    chatModelleFuellen();
   });
   $("aktualisieren").addEventListener("click", () => modelleLaden());
   $("endpunkte-verwalten").addEventListener("click", endpunktDialogOeffnen);
@@ -1133,6 +1694,42 @@ async function start() {
   });
   $("ep-weg-abbrechen").addEventListener("click", () => $("ep-weg-dialog").close());
   $("ep-weg-ja").addEventListener("click", endpunktEntfernen);
+  for (const knopf of document.querySelectorAll(".reiter-knopf")) {
+    knopf.addEventListener("click", () => reiterWechseln(knopf.dataset.reiter));
+  }
+  $("import-endpunkt").addEventListener("change", (ereignis) => {
+    $("import-endpunkt").dataset.gewaehlt = ereignis.target.value;
+    importRechteAnwenden();
+  });
+  $("import-start").addEventListener("click", importStarten);
+  $("import-liste").addEventListener("click", (ereignis) => {
+    const knopf = ereignis.target.closest("button[data-abbruch]");
+    if (knopf) importAbbrechen(knopf.dataset.abbruch);
+  });
+  $("import-name").addEventListener("keydown", (ereignis) => {
+    if (ereignis.key === "Enter") importStarten();
+  });
+  $("chat-senden").addEventListener("click", chatSenden);
+  $("chat-neu").addEventListener("click", chatNeu);
+  $("chat-modell").addEventListener("change", () => {
+    chatZustand.modell = $("chat-modell").value;
+    chatVerlaufSpeichern();
+    chatSendenKnoepfe();
+  });
+  $("chat-text").addEventListener("keydown", (ereignis) => {
+    if (ereignis.key === "Enter" && !ereignis.shiftKey) {
+      ereignis.preventDefault();
+      chatSenden();
+    }
+  });
+  setInterval(() => {
+    const laeuft = importZustand.liste.some(
+      (auftrag) => auftrag.zustand === "laeuft" || auftrag.zustand === "abbruch"
+    );
+    if (document.visibilityState === "visible" && (aktiverReiter === "import" || laeuft)) {
+      importeLaden();
+    }
+  }, 2000);
   $("filter").addEventListener("input", zeichnen);
   for (const kopf of document.querySelectorAll("th[data-sort] button")) {
     kopf.addEventListener("click", () => sortierungUmschalten(kopf.dataset.sort));
@@ -1191,8 +1788,18 @@ async function start() {
 
   $("loeschen-ja").addEventListener("click", loeschen);
   $("loeschen-abbrechen").addEventListener("click", () => $("loeschen-dialog").close());
+  $("loeschen-dialog").addEventListener("close", () => {
+    clearTimeout(loeschFreigabe);
+    $("loeschen-ja").disabled = true;
+  });
 
+  importEndpunkteFuellen();
+  chatModelleFuellen();
+  chatZeichnen();
+  reiterWechseln(aktiverReiter);
+  chatVerlaufSpeichern();
   await modelleLaden();
+  await importeLaden();
 }
 
 start();

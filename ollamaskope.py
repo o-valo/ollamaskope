@@ -7,6 +7,9 @@ Drei Dinge, mehr nicht:
     Modelfile   /api/show, portabel gemacht (Blob-Pfade werden zu Modellnamen)
     erzeugen    /api/create   (aus dem bearbeiteten Modelfile, neuer Name)
     ausrollen   /api/show am Quell-Endpunkt, /api/create am Ziel (Rezept, keine Blobs)
+    importieren /api/pull im Hintergrund; der Stand wird abgefragt, nicht abgewartet,
+    abbrechen   POST /api/importieren/abbrechen (Verbindung wird getrennt)
+    chat        /api/chat   (Antwort zeilenweise durchgereicht, nicht gesammelt)
     löschen     /api/delete   (nur mit exakt eingegebenem Modellnamen)
     Abhängigkeiten  /api/show je Modell, `details.parent_model` als Kette
     Endpunkte   /api/endpunkte eintragen/entfernen (schreibt config.json)
@@ -36,10 +39,12 @@ Deshalb zerlegt dieses Programm das Modelfile selbst und sendet `from`,
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import re
 import shutil
+import socket
 import sys
 import threading
 import time
@@ -52,7 +57,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlparse
 from urllib.request import Request, urlopen
 
-VERSION = "1.0.1"
+VERSION = "1.2.0"
 SCRIPT_DIR = Path(__file__).resolve().parent
 STATIC_DIR = SCRIPT_DIR / "static"
 
@@ -68,6 +73,11 @@ MAX_MODELLFILE = 256 * 1024
 MODELL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$")
 ERZEUGEN_TIMEOUT = 900.0
 LADEN_TIMEOUT = 300.0
+# Eine Antwort kann lange auf sich warten lassen; das Limit gilt für den
+# gesamten Datenstrom, nicht für eine einzelne Zeile.
+CHAT_TIMEOUT = 900.0
+CHAT_MAX_NACHRICHTEN = 100
+CHAT_MAX_ZEICHEN = 32_000
 GRAPH_TTL = 120.0
 
 STATISCHE_DATEIEN = {
@@ -533,6 +543,36 @@ def ollama_erzeugen_strom(
 ) -> Iterator[bytes]:
     """/api/create lesen und die NDJSON-Zeilen einzeln weitergeben."""
     return ollama_strom(ep, "/api/create", payload, timeout)
+
+
+def chat_nachrichten(nachrichten: Any) -> list[dict[str, str]]:
+    """Den Verlauf aus der Anfrage prüfen und auf das Nötige kürzen.
+
+    Ollama kennt drei Rollen; alles andere wäre ein Tippfehler in der
+    Oberfläche, deshalb ein klarer Anfragefehler statt einer stillen Leerung.
+    """
+    if not isinstance(nachrichten, list) or not nachrichten:
+        raise AnfrageFehler("Der Chat braucht mindestens eine Nachricht.")
+    if len(nachrichten) > CHAT_MAX_NACHRICHTEN:
+        raise AnfrageFehler(
+            f"Zu viele Nachrichten (Grenze {CHAT_MAX_NACHRICHTEN})."
+        )
+    geprueft: list[dict[str, str]] = []
+    for eintrag in nachrichten:
+        if not isinstance(eintrag, dict):
+            raise AnfrageFehler("Jede Nachricht braucht Rolle und Text.")
+        rolle = str(eintrag.get("role") or "").strip()
+        text = str(eintrag.get("content") or "")
+        if rolle not in ("user", "assistant", "system"):
+            raise AnfrageFehler(f"Unbekannte Rolle im Chat: {rolle or '(keine)'}.")
+        if not text.strip():
+            raise AnfrageFehler("Leere Nachricht im Chat.")
+        if len(text) > CHAT_MAX_ZEICHEN:
+            raise AnfrageFehler(
+                f"Eine Nachricht ist zu lang (Grenze {CHAT_MAX_ZEICHEN} Zeichen)."
+            )
+        geprueft.append({"role": rolle, "content": text})
+    return geprueft
 
 
 def gesundheit(endpunkte: list[dict[str, Any]], timeout: float = 3.0) -> dict[str, Any]:
@@ -1054,6 +1094,276 @@ def abhaengigkeiten(
 
 
 # --------------------------------------------------------------------------
+# Import (Pull) im Hintergrund
+# --------------------------------------------------------------------------
+# Der Reiter „Importieren“ schickt nur einen Modellnamen und bekommt sofort
+# eine Auftragsnummer zurück. Gelesen wird der Pull in einem eigenen Thread;
+# die Oberfläche fragt den Stand über GET /api/importieren ab. Weder der
+# Dienst noch der Browser wartet also auf mehrere GB.
+
+IMPORT_TIMEOUT = 3600.0
+IMPORT_TTL = 12 * 3600.0
+IMPORT_MAX = 20
+
+importe: dict[str, dict[str, Any]] = {}
+import_sperre = threading.Lock()
+import_zaehler = 0
+# Je laufendem Auftrag: das Ereignis sagt der Leseschleife, dass sie aufhören
+# soll, die Verbindung weckt sie sofort aus dem blockierenden Lesen.
+import_abbrueche: dict[str, threading.Event] = {}
+import_verbindungen: dict[str, Any] = {}
+
+
+def _import_kopie(auftrag: dict[str, Any]) -> dict[str, Any]:
+    return dict(auftrag)
+
+
+def import_auftrag(kennung: str) -> dict[str, Any]:
+    """Ein Auftrag als Kopie; eine unbekannte Kennung ist ein Anfragefehler."""
+    with import_sperre:
+        auftrag = importe.get(kennung)
+        if auftrag is None:
+            raise AnfrageFehler(f"Unbekannter Import: {kennung or '(keiner)'}.")
+        return _import_kopie(auftrag)
+
+
+def import_auftraege() -> list[dict[str, Any]]:
+    """Alle Importe als Kopien, der neueste zuerst."""
+    with import_sperre:
+        return [
+            _import_kopie(auftrag)
+            for auftrag in sorted(
+                importe.values(), key=lambda eintrag: eintrag["begonnen"], reverse=True
+            )
+        ]
+
+
+def importe_aufraeumen(jetzt: float | None = None) -> None:
+    """Alte, beendete Aufträge wegwerfen; laufende bleiben unberührt."""
+    jetzt = time.time() if jetzt is None else jetzt
+    laufend = ("laeuft", "abbruch")
+    with import_sperre:
+        alt = [
+            auftrag
+            for auftrag in importe.values()
+            if auftrag["zustand"] not in laufend
+            and jetzt - (auftrag.get("beendet") or auftrag["begonnen"]) > IMPORT_TTL
+        ]
+        for auftrag in alt:
+            importe.pop(auftrag["id"], None)
+        while len(importe) > IMPORT_MAX:
+            aeltester = min(importe.values(), key=lambda e: e["begonnen"])
+            if aeltester["zustand"] in laufend:
+                break
+            importe.pop(aeltester["id"], None)
+
+
+def _pull_oeffnen(
+    ep: dict[str, Any], modell: str, timeout: float
+) -> tuple[Any, Any]:
+    """`/api/pull` als Datenstrom öffnen – mit der Verbindung in der Hand.
+
+    Anders als `ollama_strom` gibt diese Funktion die Verbindung mit zurück:
+    nur so lässt sich ein laufender Pull aus einem anderen Thread heraus
+    trennen (`_verbindung_trennen`).
+    """
+    zerlegt = urlparse(ep["url"])
+    klasse = (
+        http.client.HTTPSConnection
+        if zerlegt.scheme == "https"
+        else http.client.HTTPConnection
+    )
+    verbindung = klasse(zerlegt.hostname, zerlegt.port, timeout=timeout)
+    try:
+        verbindung.request(
+            "POST",
+            zerlegt.path.rstrip("/") + "/api/pull",
+            body=json.dumps({"model": modell, "stream": True}),
+            headers={"Content-Type": "application/json"},
+        )
+        antwort = verbindung.getresponse()
+    except OSError as exc:
+        verbindung.close()
+        raise OllamaFehler(f"{ep['name']} nicht erreichbar ({exc})") from exc
+    if antwort.status != HTTPStatus.OK:
+        try:
+            roh = antwort.read().decode("utf-8", "replace").strip()
+        except (OSError, http.client.HTTPException):
+            roh = ""
+        verbindung.close()
+        try:
+            meldung = json.loads(roh).get("error") or roh
+        except (json.JSONDecodeError, AttributeError):
+            meldung = roh
+        raise OllamaFehler(
+            str(meldung).strip() or f"HTTP {antwort.status}", antwort.status
+        )
+    return verbindung, antwort
+
+
+def _verbindung_trennen(verbindung: Any) -> None:
+    """Den blockierten Leser wecken: Socket in beide Richtungen schließen."""
+    sock = getattr(verbindung, "sock", None)
+    if sock is None:
+        return
+    try:
+        sock.shutdown(socket.SHUT_RDWR)
+    except OSError:
+        pass
+
+
+def import_abbrechen(kennung: str) -> dict[str, Any]:
+    """Einem laufenden Import sagen, dass er aufhören soll.
+
+    Das Ereignis beendet die Leseschleife nach der nächsten Zeile, die offene
+    Verbindung weckt sie sofort. Ein bereits beendeter Auftrag bleibt, wie er
+    ist – der Aufruf ist deshalb gefahrlos wiederholbar.
+    """
+    with import_sperre:
+        auftrag = importe.get(kennung)
+        if auftrag is None:
+            raise AnfrageFehler(f"Unbekannter Import: {kennung or '(keiner)'}.")
+        if auftrag["zustand"] == "laeuft":
+            ereignis = import_abbrueche.get(kennung)
+            if ereignis is not None:
+                ereignis.set()
+            auftrag["zustand"] = "abbruch"
+            auftrag["status"] = "Abbruch angefordert"
+            auftrag["geaendert"] = time.time()
+        kopie = _import_kopie(auftrag)
+        verbindung = import_verbindungen.get(kennung)
+    if verbindung is not None:
+        _verbindung_trennen(verbindung)
+    return kopie
+
+
+def _import_lauf(
+    auftrag: dict[str, Any],
+    ep: dict[str, Any],
+    modell: str,
+    timeout: float,
+    abbruch: threading.Event,
+) -> None:
+    """Den Pull lesen und den Auftrag fortschreiben (läuft im eigenen Thread)."""
+    kennung = auftrag["id"]
+    fehler: str | None = None
+    abgebrochen = False
+    verbindung = None
+    try:
+        verbindung, antwort = _pull_oeffnen(ep, modell, timeout)
+        with import_sperre:
+            import_verbindungen[kennung] = verbindung
+        with antwort:
+            for zeile in antwort:
+                if abbruch.is_set():
+                    abgebrochen = True
+                    break
+                if not zeile.strip():
+                    continue
+                try:
+                    stand = json.loads(zeile.decode("utf-8"))
+                except (UnicodeDecodeError, json.JSONDecodeError):
+                    continue
+                if stand.get("error"):
+                    raise OllamaFehler(str(stand["error"]))
+                text = str(stand.get("status") or "").strip()
+                gesamt = int(stand.get("total") or 0)
+                fertig = int(stand.get("completed") or 0)
+                with import_sperre:
+                    if text:
+                        auftrag["status"] = text
+                    if gesamt:
+                        auftrag["gesamt"] = gesamt
+                        auftrag["fertig"] = fertig
+                        auftrag["prozent"] = min(100, int(fertig * 100 / gesamt))
+                    auftrag["geaendert"] = time.time()
+            if abbruch.is_set():
+                abgebrochen = True
+    except OllamaFehler as exc:
+        if abbruch.is_set():
+            abgebrochen = True
+        else:
+            fehler = str(exc)
+    except (OSError, ValueError, http.client.HTTPException) as exc:
+        # Getrennte Verbindung (Abbruch) oder ein abgerissener Pull.
+        if abbruch.is_set():
+            abgebrochen = True
+        else:
+            fehler = f"Verbindung verloren: {exc}"
+    except Exception as exc:  # noqa: BLE001 - ein Thread darf nicht stumm sterben
+        fehler = f"{type(exc).__name__}: {exc}"
+    finally:
+        if verbindung is not None:
+            try:
+                verbindung.close()
+            except OSError:
+                pass
+        with import_sperre:
+            import_verbindungen.pop(kennung, None)
+            import_abbrueche.pop(kennung, None)
+            auftrag["beendet"] = time.time()
+            auftrag["geaendert"] = auftrag["beendet"]
+            if abgebrochen:
+                # Ein abgebrochener Pull wird nicht weiter geführt: der Auftrag
+                # verschwindet, statt als Zeile stehen zu bleiben. Wer noch
+                # eine Kopie hat, sieht daran, dass der Abbruch durch ist.
+                auftrag["zustand"] = "abgebrochen"
+                auftrag["status"] = "abgebrochen"
+                auftrag["fehler"] = None
+                importe.pop(kennung, None)
+            elif fehler:
+                auftrag["zustand"] = "fehler"
+                auftrag["fehler"] = fehler
+            else:
+                auftrag["zustand"] = "fertig"
+                if auftrag["gesamt"]:
+                    auftrag["prozent"] = 100
+
+
+def import_starten(
+    ep: dict[str, Any], modell: str, timeout: float = IMPORT_TIMEOUT
+) -> dict[str, Any]:
+    """Pull anstoßen und sofort den Auftrag zurückgeben (nicht warten)."""
+    global import_zaehler
+    importe_aufraeumen()
+    with import_sperre:
+        for vorhanden in importe.values():
+            if (
+                vorhanden["zustand"] == "laeuft"
+                and vorhanden["endpunkt"] == ep["id"]
+                and vorhanden["modell"] == modell
+            ):
+                return _import_kopie(vorhanden)
+        import_zaehler += 1
+        kennung = f"import-{int(time.time())}-{import_zaehler}"
+        auftrag = {
+            "id": kennung,
+            "modell": modell,
+            "endpunkt": ep["id"],
+            "endpunkt_name": ep["name"],
+            "zustand": "laeuft",
+            "status": "startet",
+            "prozent": None,
+            "gesamt": 0,
+            "fertig": 0,
+            "fehler": None,
+            "begonnen": time.time(),
+            "beendet": None,
+        }
+        importe[kennung] = auftrag
+        abbruch = threading.Event()
+        import_abbrueche[kennung] = abbruch
+        kopie = _import_kopie(auftrag)
+    threading.Thread(
+        target=_import_lauf,
+        args=(auftrag, ep, modell, timeout, abbruch),
+        name=f"import-{modell}",
+        daemon=True,
+    ).start()
+    return kopie
+
+
+# --------------------------------------------------------------------------
 # HTTP-Dienst
 # --------------------------------------------------------------------------
 
@@ -1153,6 +1463,9 @@ def make_handler(
                     HTTPStatus.OK, gesundheit(list(endpunkte.values()))
                 )
                 return
+            if route == "/api/importieren":
+                self._json(HTTPStatus.OK, {"importe": import_auftraege()})
+                return
 
             try:
                 if route == "/api/abhaengigkeiten":
@@ -1212,6 +1525,8 @@ def make_handler(
                         "/api/loeschen",
                         "/api/laden",
                         "/api/entladen",
+                        "/api/importieren",
+                        "/api/chat",
                         "/api/gesundheit",
                     ],
                 },
@@ -1247,6 +1562,15 @@ def make_handler(
                     return
                 if route == "/api/entladen":
                     self._laden(self._endpunkt_aus_id(str(daten.get("endpunkt") or "")), daten, False)
+                    return
+                if route == "/api/importieren":
+                    self._importieren(daten)
+                    return
+                if route == "/api/importieren/abbrechen":
+                    self._import_abbrechen(daten)
+                    return
+                if route == "/api/chat":
+                    self._chat(daten)
                     return
                 if route not in ("/api/modelfile", "/api/erzeugen", "/api/loeschen"):
                     self._json(
@@ -1469,6 +1793,69 @@ def make_handler(
             )
             graph_verwerfen(ep["id"])
             self._json(HTTPStatus.OK, {"ok": True, "geloescht": modell})
+
+        # -- Import aus der Registry -------------------------------------
+
+        def _importieren(self, daten: dict[str, Any]) -> None:
+            """Pull anstoßen; der Aufruf kehrt sofort zurück (202)."""
+            ep = self._endpunkt_aus_id(str(daten.get("endpunkt") or ""))
+            if not self._darf_schreiben(ep):
+                return
+            modell = str(daten.get("modell") or "").strip()
+            if not MODELL_NAME.match(modell):
+                raise AnfrageFehler(
+                    "Ungültiger Modellname – erlaubt sind Buchstaben, Ziffern "
+                    "und . _ : / - (z. B. flint-1.1:latest)."
+                )
+            auftrag = import_starten(ep, modell)
+            self._json(HTTPStatus.ACCEPTED, {"ok": True, "auftrag": auftrag})
+
+        def _import_abbrechen(self, daten: dict[str, Any]) -> None:
+            """Laufenden Import abbrechen; ein beendeter bleibt unberührt."""
+            kennung = str(daten.get("id") or "").strip()
+            laufend = import_auftrag(kennung)
+            ep = endpunkte.get(laufend["endpunkt"])
+            if ep is not None and not self._darf_schreiben(ep):
+                return
+            self._json(
+                HTTPStatus.OK,
+                {"ok": True, "auftrag": import_abbrechen(kennung)},
+            )
+
+        def _chat(self, daten: dict[str, Any]) -> None:
+            """Eine Chat-Antwort als Datenstrom weitergeben (nicht abwarten).
+
+            Ollama antwortet auf /api/chat mit NDJSON; hier wird jede Zeile
+            sofort weitergereicht, damit die Oberfläche beim Tippen zusehen
+            kann, statt nach Minuten alles auf einmal zu bekommen.
+            """
+            ep = self._endpunkt_aus_id(str(daten.get("endpunkt") or ""))
+            modell = str(daten.get("modell") or "").strip()
+            if not MODELL_NAME.match(modell):
+                raise AnfrageFehler(
+                    "Ungültiger Modellname – erlaubt sind Buchstaben, Ziffern "
+                    "und . _ : / - (z. B. flint-1.1:latest)."
+                )
+            nachrichten = chat_nachrichten(daten.get("nachrichten"))
+            payload = {"model": modell, "messages": nachrichten, "stream": True}
+
+            self.send_response(HTTPStatus.OK)
+            self.send_header(
+                "Content-Type", "application/x-ndjson; charset=utf-8"
+            )
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.close_connection = True
+
+            try:
+                for zeile in ollama_strom(ep, "/api/chat", payload, CHAT_TIMEOUT):
+                    self.wfile.write(zeile + b"\n")
+                    self.wfile.flush()
+            except OllamaFehler as exc:
+                self._strom_zeile({"error": str(exc)})
+            except (BrokenPipeError, ConnectionResetError):
+                pass
 
         # -- Modell laden und entladen -----------------------------------
 

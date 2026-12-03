@@ -1,12 +1,16 @@
 #!/bin/sh
-# get.sh - ollamaskope aus dem LAN holen und einrichten.
+# get.sh - ollamaskope von GitHub holen und einrichten.
 #
-#   curl -fsSL http://127.0.0.1:8090/get.sh | sh
-#   curl -fsSL http://127.0.0.1:8090/get.sh | sh -s -- --bind 0.0.0.0
+#   curl -fsSL https://raw.githubusercontent.com/o-valo/ollamaskope/main/get.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/o-valo/ollamaskope/main/get.sh | sh -s -- --bind 0.0.0.0
 #
-# Ablauf: Paket (ollamaskope.tar.gz) holen, nach ~/ollamaskope entpacken,
-# install.sh laufen lassen, auf Wunsch starten. Bei einem Update bleiben
-# config.json und ollamaskope.conf stehen - das Paket enthält sie nicht.
+# Ablauf: das Archiv des Zweigs `main` von GitHub holen (also immer die
+# neueste veröffentlichte Fassung), nach ~/ollamaskope entpacken, install.sh
+# laufen lassen, auf Wunsch starten. Bei einem Update bleiben config.json und
+# ollamaskope.conf stehen - im GitHub-Archiv sind sie nicht enthalten.
+#
+# Zum Testen einer noch nicht veröffentlichten Fassung gibt es --quelle, z. B.
+#   curl -fsSL http://127.0.0.1:8090/get.sh | sh -s -- --quelle http://127.0.0.1:8090/ollamaskope.tar.gz
 #
 # Weil beim Rohr die Standardeingabe das Skript selbst ist, kommen Rückfragen
 # über /dev/tty. Ohne Terminal bleiben config.json und Startzustand unverändert.
@@ -17,7 +21,7 @@ set -eu
 
 # Ollamaskope hieß bis 17.11.2026 ollama-sort: die alten Variablennamen gelten
 # weiter, damit vorhandene Aufrufe nicht brechen.
-QUELLE="${OLLAMASKOPE_QUELLE:-${OLLAMA_SORT_QUELLE:-http://127.0.0.1:8090/ollamaskope.tar.gz}}"
+QUELLE="${OLLAMASKOPE_QUELLE:-${OLLAMA_SORT_QUELLE:-https://github.com/o-valo/ollamaskope/archive/refs/heads/main.tar.gz}}"
 ZIEL="${OLLAMASKOPE_ZIEL:-${OLLAMA_SORT_ZIEL:-$HOME/ollamaskope}}"
 BIND=""
 START="frage"
@@ -35,11 +39,12 @@ hilfe() {
     cat <<'TEXT'
 get.sh - ollamaskope holen und einrichten
 
-  curl -fsSL http://127.0.0.1:8090/get.sh | sh
-  curl -fsSL http://127.0.0.1:8090/get.sh | sh -s -- --bind 0.0.0.0
+  curl -fsSL https://raw.githubusercontent.com/o-valo/ollamaskope/main/get.sh | sh
+  curl -fsSL https://raw.githubusercontent.com/o-valo/ollamaskope/main/get.sh | sh -s -- --bind 0.0.0.0
 
   --bind ADRESSE   127.0.0.1 (nur dieser Rechner) oder 0.0.0.0 (ganzes LAN)
-  --quelle URL     anderes Paket statt http://127.0.0.1:8090/...
+  --quelle URL     anderes Paket statt des GitHub-Archivs
+                   (z. B. http://127.0.0.1:8090/ollamaskope.tar.gz zum Testen)
   --ziel PFAD      anderes Zielverzeichnis statt ~/ollamaskope
   --start          Dienst am Ende starten
   --ohne-start     Dienst nicht starten und nicht fragen
@@ -132,21 +137,35 @@ trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 echo "Lade Paket ..."
 if ! hole "$QUELLE" "$TMP/paket.tar.gz"; then
     echo "Fehler: $QUELLE ließ sich nicht laden." >&2
+    echo "Ohne Netz hilft --quelle mit einem lokalen Paket." >&2
     exit 1
 fi
 tar -xzf "$TMP/paket.tar.gz" -C "$TMP"
-if [ ! -f "$TMP/ollamaskope/ollamaskope.py" ]; then
-    echo "Fehler: im Paket fehlt ollamaskope/ollamaskope.py." >&2
+
+# Das eigene Paket bringt den Ordner „ollamaskope“ mit, das GitHub-Archiv
+# heißt „ollamaskope-main“ (bzw. ollamaskope-<zweig>). Beides annehmen.
+QUELLORDNER="$TMP/ollamaskope"
+if [ ! -f "$QUELLORDNER/ollamaskope.py" ]; then
+    QUELLORDNER=""
+    for kandidat in "$TMP"/*; do
+        if [ -f "$kandidat/ollamaskope.py" ]; then
+            [ -z "$QUELLORDNER" ] || { QUELLORDNER=""; break; }
+            QUELLORDNER="$kandidat"
+        fi
+    done
+fi
+if [ -z "$QUELLORDNER" ] || [ ! -f "$QUELLORDNER/ollamaskope.py" ]; then
+    echo "Fehler: im Paket fehlt ollamaskope.py." >&2
     exit 1
 fi
 
 if [ -d "$ZIEL" ]; then
     echo "Aktualisiere $ZIEL (config.json und ollamaskope.conf bleiben stehen) ..."
-    cp -a "$TMP/ollamaskope/." "$ZIEL/"
+    cp -a "$QUELLORDNER/." "$ZIEL/"
 else
     echo "Entpacke nach $ZIEL ..."
     mkdir -p "$(dirname "$ZIEL")"
-    mv "$TMP/ollamaskope" "$ZIEL"
+    mv "$QUELLORDNER" "$ZIEL"
 fi
 
 if ! command -v bash >/dev/null 2>&1; then

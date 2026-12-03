@@ -15,6 +15,7 @@ import json
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -607,6 +608,9 @@ class WerkzeugTest(unittest.TestCase):
 
     def setUp(self) -> None:
         self.fake.reset()
+        werkzeug.importe.clear()
+        werkzeug.import_abbrueche.clear()
+        werkzeug.import_verbindungen.clear()
         werkzeug.graph_verwerfen("fake")
         # Protokoll der Ladevorgänge nicht in den Projektordner schreiben.
         werkzeug.LADEN_LOG = Path(self.tmpdir.name) / "laden.log"
@@ -652,6 +656,213 @@ class WerkzeugTest(unittest.TestCase):
         endpunkte = {eintrag["id"]: eintrag for eintrag in json.loads(text)["endpunkte"]}
         self.assertTrue(endpunkte["fake"]["schreiben"])
         self.assertFalse(endpunkte["nurlesen"]["schreiben"])
+
+    # -- Import -------------------------------------------------------
+
+    def test_import_startet_und_wird_fertig(self) -> None:
+        code, text = self.ruf(
+            "/api/importieren",
+            "POST",
+            {"endpunkt": "fake", "modell": "flint-1.1:latest"},
+        )
+        self.assertEqual(code, 202)
+        auftrag = json.loads(text)["auftrag"]
+        self.assertEqual(auftrag["zustand"], "laeuft")
+        self.assertEqual(auftrag["modell"], "flint-1.1:latest")
+
+        eintrag = auftrag
+        for _ in range(100):
+            code, text = self.ruf("/api/importieren")
+            self.assertEqual(code, 200)
+            eintrag = next(
+                e for e in json.loads(text)["importe"] if e["id"] == auftrag["id"]
+            )
+            if eintrag["zustand"] != "laeuft":
+                break
+            time.sleep(0.05)
+        self.assertEqual(eintrag["zustand"], "fertig", eintrag.get("fehler"))
+        self.assertEqual(eintrag["prozent"], 100)
+        self.assertIn("flint-1.1:latest", self.fake.zieht)
+
+        # Ein beendeter Auftrag lässt sich gefahrlos noch einmal „abbrechen“:
+        # er bleibt fertig, statt nachträglich als abgebrochen zu gelten.
+        code, text = self.ruf(
+            "/api/importieren/abbrechen", "POST", {"id": auftrag["id"]}
+        )
+        self.assertEqual(code, 200)
+        self.assertEqual(json.loads(text)["auftrag"]["zustand"], "fertig")
+
+    def _import_auftrag(self, kennung: str) -> dict[str, Any]:
+        eintrag = self._import_auftrag_optional(kennung)
+        self.assertIsNotNone(eintrag, f"Import {kennung} fehlt in der Liste")
+        return eintrag
+
+    def _import_auftrag_optional(self, kennung: str) -> dict[str, Any] | None:
+        code, text = self.ruf("/api/importieren")
+        self.assertEqual(code, 200)
+        return next(
+            (eintrag for eintrag in json.loads(text)["importe"] if eintrag["id"] == kennung),
+            None,
+        )
+
+    def test_import_laesst_sich_abbrechen(self) -> None:
+        code, text = self.ruf(
+            "/api/importieren",
+            "POST",
+            {"endpunkt": "fake", "modell": "langsam:1b"},
+        )
+        self.assertEqual(code, 202)
+        auftrag = json.loads(text)["auftrag"]
+
+        # Erst warten, bis wirklich Daten fließen – nicht nur der Start.
+        eintrag = auftrag
+        for _ in range(100):
+            eintrag = self._import_auftrag(auftrag["id"])
+            if eintrag["prozent"]:
+                break
+            time.sleep(0.05)
+        self.assertTrue(eintrag["prozent"], eintrag)
+
+        code, text = self.ruf(
+            "/api/importieren/abbrechen", "POST", {"id": auftrag["id"]}
+        )
+        self.assertEqual(code, 200)
+        abbruch = json.loads(text)["auftrag"]
+        self.assertEqual(abbruch["zustand"], "abbruch")
+        self.assertLess(abbruch["prozent"], 100)
+
+        # Nach dem Abbruch wird aufgeräumt: der Auftrag verschwindet aus der
+        # Liste, statt als Zeile weiter angezeigt zu werden.
+        eintrag = abbruch
+        for _ in range(100):
+            eintrag = self._import_auftrag_optional(auftrag["id"])
+            if eintrag is None:
+                break
+            time.sleep(0.05)
+        self.assertIsNone(eintrag, eintrag)
+        self.assertNotIn(
+            auftrag["id"],
+            {e["id"] for e in json.loads(self.ruf("/api/importieren")[1])["importe"]},
+        )
+
+        # Der Ersatz bemerkt die getrennte Verbindung beim nächsten Schreiben.
+        for _ in range(60):
+            if "langsam:1b" in self.fake.abgebrochen:
+                break
+            time.sleep(0.05)
+        self.assertIn("langsam:1b", self.fake.abgebrochen)
+
+    def test_import_abbrechen_prueft_die_kennung(self) -> None:
+        code, text = self.ruf(
+            "/api/importieren/abbrechen", "POST", {"id": "gibtsnicht"}
+        )
+        self.assertEqual(code, 400)
+        self.assertIn("Unbekannter Import", json.loads(text)["fehler"])
+
+    def test_import_nur_mit_schreibrecht(self) -> None:
+        code, text = self.ruf(
+            "/api/importieren",
+            "POST",
+            {"endpunkt": "nurlesen", "modell": "flint-1.1:latest"},
+        )
+        self.assertEqual(code, 403)
+        time.sleep(0.05)
+        self.assertEqual(self.fake.zieht, [])
+
+    # -- Chat ---------------------------------------------------------
+
+    def test_chat_reicht_die_antwort_durch(self) -> None:
+        code, text = self.ruf(
+            "/api/chat",
+            "POST",
+            {
+                "endpunkt": "fake",
+                "modell": "klein:latest",
+                "nachrichten": [{"role": "user", "content": "Hallo Welt"}],
+            },
+        )
+        self.assertEqual(code, 200)
+        zeilen = [json.loads(z) for z in text.splitlines() if z.strip()]
+        self.assertEqual(zeilen[-1]["done"], True)
+        antwort = "".join(eintrag["message"]["content"] for eintrag in zeilen)
+        self.assertEqual(antwort, "Du sagst: Hallo Welt (Ende)")
+        # Der Verlauf kommt unverändert beim Endpunkt an, nicht nur die Frage.
+        self.assertEqual(self.fake.chats[0]["model"], "klein:latest")
+        self.assertEqual(
+            self.fake.chats[0]["messages"],
+            [{"role": "user", "content": "Hallo Welt"}],
+        )
+
+    def test_chat_meldet_fehler_des_endpunkts_im_strom(self) -> None:
+        """Nach dem Kopfzeilen ist JSON nicht mehr möglich – der Fehler reist mit."""
+        code, text = self.ruf(
+            "/api/chat",
+            "POST",
+            {
+                "endpunkt": "fake",
+                "modell": "fehlt:1b",
+                "nachrichten": [{"role": "user", "content": "Hallo"}],
+            },
+        )
+        self.assertEqual(code, 200)
+        zeilen = [json.loads(z) for z in text.splitlines() if z.strip()]
+        self.assertEqual(len(zeilen), 1)
+        self.assertIn("not found", zeilen[0]["error"])
+
+    def test_chat_prueft_eingaben(self) -> None:
+        faelle = [
+            (
+                {"endpunkt": "fake", "modell": "klein:latest"},
+                "mindestens eine Nachricht",
+            ),
+            (
+                {
+                    "endpunkt": "fake",
+                    "modell": "kein modell!",
+                    "nachrichten": [{"role": "user", "content": "hi"}],
+                },
+                "Ungültiger Modellname",
+            ),
+            (
+                {
+                    "endpunkt": "fake",
+                    "modell": "klein:latest",
+                    "nachrichten": [{"role": "boss", "content": "hi"}],
+                },
+                "Unbekannte Rolle",
+            ),
+            (
+                {
+                    "endpunkt": "fake",
+                    "modell": "klein:latest",
+                    "nachrichten": [{"role": "user", "content": "   "}],
+                },
+                "Leere Nachricht",
+            ),
+            (
+                {
+                    "endpunkt": "gibtsnicht",
+                    "modell": "klein:latest",
+                    "nachrichten": [{"role": "user", "content": "hi"}],
+                },
+                "Unbekannter Endpunkt",
+            ),
+        ]
+        for daten, erwartet in faelle:
+            code, text = self.ruf("/api/chat", "POST", daten)
+            self.assertEqual(code, 400, (daten, text))
+            self.assertIn(erwartet, json.loads(text)["fehler"])
+        # Kein abgelehnter Aufruf darf beim Endpunkt ankommen.
+        self.assertEqual(self.fake.chats, [])
+
+    def test_import_prueft_modellnamen(self) -> None:
+        code, text = self.ruf(
+            "/api/importieren",
+            "POST",
+            {"endpunkt": "fake", "modell": "kein modell!"},
+        )
+        self.assertEqual(code, 400)
+        self.assertIn("Ungültiger Modellname", json.loads(text)["fehler"])
 
     # -- Modelfile bauen ----------------------------------------------
 

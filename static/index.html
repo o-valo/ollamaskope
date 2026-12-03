@@ -28,7 +28,20 @@
     </div>
   </header>
 
+  <nav class="reiter" role="tablist" aria-label="Bereiche">
+    <button class="reiter-knopf aktiv" id="reiter-knopf-modelle" role="tab" type="button"
+      data-reiter="modelle" aria-selected="true" aria-controls="reiter-modelle"
+      data-i18n="reiter.modelle">Modelle</button>
+    <button class="reiter-knopf" id="reiter-knopf-import" role="tab" type="button"
+      data-reiter="import" aria-selected="false" aria-controls="reiter-import"
+      data-i18n="reiter.import">Importieren</button>
+    <button class="reiter-knopf" id="reiter-knopf-chat" role="tab" type="button"
+      data-reiter="chat" aria-selected="false" aria-controls="reiter-chat"
+      data-i18n="reiter.chat">Chat</button>
+  </nav>
+
   <main>
+    <div class="reiter-inhalt" id="reiter-modelle" role="tabpanel" aria-labelledby="reiter-knopf-modelle">
     <section class="karte">
       <div class="karte-kopf">
         <h2><span data-i18n="modelle.titel">Modelle</span> <span id="anzahl" class="zaehler"></span></h2>
@@ -87,6 +100,67 @@
         <pre id="log" class="log" hidden></pre>
       </div>
     </section>
+    </div>
+
+    <div class="reiter-inhalt" id="reiter-import" role="tabpanel" aria-labelledby="reiter-knopf-import" hidden>
+    <section class="karte">
+      <div class="karte-kopf">
+        <h2 data-i18n="import.titel">Modell importieren</h2>
+      </div>
+      <div class="karte-inhalt">
+        <p class="hinweis" data-i18n-html="import.hinweis">
+          Namen aus der <a href="https://ollama.com/library" target="_blank" rel="noopener">Modellliste
+          von ollama.com</a> übernehmen, z. B. <code>flint-1.1:latest</code>. Der Import läuft auf dem
+          Endpunkt weiter – auch wenn der Reiter geschlossen oder ein anderes Modell angesehen wird.
+        </p>
+        <div class="import-zeile">
+          <div class="feld">
+            <label for="import-name" data-i18n="import.name">Modellname</label>
+            <input id="import-name" autocomplete="off" spellcheck="false"
+              data-i18n-placeholder="import.namePlatzhalter" placeholder="flint-1.1:latest">
+          </div>
+          <div class="feld">
+            <label for="import-endpunkt" data-i18n="import.endpunkt">Ziel-Endpunkt</label>
+            <select id="import-endpunkt"></select>
+          </div>
+          <button id="import-start" class="knopf primaer" type="button" data-i18n="import.start">Importieren</button>
+        </div>
+        <p id="import-gesperrt" class="hinweis" data-i18n="import.gesperrt" hidden>Dieser Endpunkt ist
+          schreibgeschützt – Import gesperrt.</p>
+        <p id="import-fehler" class="fehler" hidden></p>
+        <ul id="import-liste" class="import-liste"></ul>
+      </div>
+    </section>
+    </div>
+
+    <div class="reiter-inhalt" id="reiter-chat" role="tabpanel" aria-labelledby="reiter-knopf-chat" hidden>
+    <section class="karte">
+      <div class="karte-kopf">
+        <h2 data-i18n="chat.titel">Chat</h2>
+        <div class="rechts">
+          <span id="chat-endpunkt" class="chat-endpunkt"></span>
+          <label class="chat-modell-label" for="chat-modell" data-i18n="chat.modell">Modell</label>
+          <select id="chat-modell"></select>
+          <button id="chat-neu" class="knopf klein" type="button" data-i18n="chat.neu">Neuer Chat</button>
+        </div>
+      </div>
+      <div class="karte-inhalt">
+        <p class="hinweis" data-i18n="chat.hinweis">Fragt das gewählte Modell auf dem oben eingestellten
+          Endpunkt – nach einem Wechsel des Endpunkts wird die Modellliste neu gefüllt und der dortige
+          Chat wieder aufgenommen. Der Verlauf liegt im Browser bei diesem Endpunkt und übersteht ein
+          Neuladen; „Neuer Chat“ beginnt beim aktuellen Endpunkt von vorn.</p>
+        <div id="chat-verlauf" class="chat-verlauf"></div>
+        <p id="chat-status" class="unter chat-status" hidden></p>
+        <p id="chat-fehler" class="fehler" hidden></p>
+        <div class="chat-eingabe">
+          <textarea id="chat-text" rows="2" spellcheck="false"
+            data-i18n-placeholder="chat.platzhalter"
+            placeholder="Frage eingeben – Enter sendet, Shift+Enter macht eine neue Zeile"></textarea>
+          <button id="chat-senden" class="knopf primaer" type="button" data-i18n="chat.senden">Senden</button>
+        </div>
+      </div>
+    </section>
+    </div>
   </main>
 
   <dialog id="endpunkt-dialog">
@@ -131,15 +205,17 @@
     </div>
   </dialog>
 
-  <dialog id="loeschen-dialog">
+  <dialog id="loeschen-dialog" tabindex="-1">
     <h2 data-i18n="loeschen.titel">Modell wirklich löschen?</h2>
     <p><span data-i18n="loeschen.text1">Das Modell</span> <code id="loeschen-modell"></code>
       <span data-i18n="loeschen.text2">wird mit seinen Dateien vom Endpunkt entfernt. Das lässt sich
       nicht rückgängig machen.</span></p>
+    <p id="loeschen-hinweis" class="hinweis" data-i18n="loeschen.wahl">Nichts passiert, bis du unten
+      „Abbrechen“ oder „Löschen bestätigen“ wählst. Die Eingabetaste löst nichts aus.</p>
     <p id="loeschen-fehler" class="fehler" hidden></p>
     <div class="dialog-knoepfe">
       <button id="loeschen-abbrechen" class="knopf" type="button" data-i18n="loeschen.abbrechen">Abbrechen</button>
-      <button id="loeschen-ja" class="knopf gefahr" type="button" data-i18n="loeschen.ja">Ja, löschen</button>
+      <button id="loeschen-ja" class="knopf gefahr" type="button" data-i18n="loeschen.ja" disabled>Löschen bestätigen</button>
     </div>
   </dialog>
 

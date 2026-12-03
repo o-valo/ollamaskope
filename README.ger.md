@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="ollamaskope.jpg" alt="Ollamaskope V.1.0.1 " width="100%">
+  <img src="ollamaskope.jpg" alt="Ollamaskope V.1.2.0 " width="100%">
 </p>
 
 English: [README.md](README.md)
@@ -35,13 +35,13 @@ auftaucht, legt `install.sh` `.venv` an und installiert sie; `ollamaskope.sh`
 nimmt dann automatisch `.venv/bin/python` (`OLLAMASKOPE_OHNE_VENV=1` schaltet
 das ab).
 
-## Installation im LAN per curl
+## Installation per curl
 
-Läuft der Dienst auf einem Host im LAN, genügt auf einem anderen Rechner
-eine Zeile – Paket und Installer kommen von dort:
+Eine Zeile auf einem beliebigen Rechner, das Skript holt sich das Archiv des
+Zweigs `main` von GitHub – also immer die neueste veröffentlichte Fassung:
 
 ```bash
-curl -fsSL http://127.0.0.1:8090/get.sh | sh
+curl -fsSL https://raw.githubusercontent.com/o-valo/ollamaskope/main/get.sh | sh
 ```
 
 Das Skript fragt, ob der Dienst nur lokal (`127.0.0.1`) oder im LAN
@@ -50,13 +50,22 @@ auf und fragt am Ende, ob gestartet werden soll. Ohne Terminal (etwa aus
 einem Skript) bleibt `config.json` unverändert und es wird nicht gestartet:
 
 ```bash
-curl -fsSL http://127.0.0.1:8090/get.sh | sh -s -- --bind 0.0.0.0 --start
+curl -fsSL https://raw.githubusercontent.com/o-valo/ollamaskope/main/get.sh \
+  | sh -s -- --bind 0.0.0.0 --start
 ```
 
 Optionen: `--bind 127.0.0.1|0.0.0.0`, `--quelle URL` (anderes Paket),
 `--ziel PFAD`, `--start`, `--ohne-start`, `--hilfe`. Ein zweiter Lauf ist ein
 Update: Programm und Oberfläche werden ersetzt, `config.json` und
 `ollamaskope.conf` bleiben stehen.
+
+Zum Testen einer noch nicht veröffentlichten Fassung dient `--quelle` mit
+dem Paket eines laufenden Dienstes:
+
+```bash
+curl -fsSL http://127.0.0.1:8090/get.sh \
+  | sh -s -- --quelle http://127.0.0.1:8090/ollamaskope.tar.gz
+```
 
 Das Paket entsteht mit `./paket-bauen.sh` und liegt dann als
 `static/ollamaskope.tar.gz` bereit (ohne `config.json`, PID-/Logdateien,
@@ -90,9 +99,11 @@ python3 ollamaskope.py --port 8090
 | Endpunkt wählen | Liste kommt von `/api/tags`, geladene Modelle werden markiert |
 | **Modelfile** | `/api/show` wird zu einem bearbeitbaren Modelfile; „Als Datei“ speichert es als `Modelfile` |
 | Namen eintragen, **Modell erzeugen** | `/api/create` läuft streamend, Fortschritt steht im Log |
-| **Löschen** | erst wenn ein Modell geöffnet ist: Knopf am Modelfile-Editor und in der Abhängigkeitsübersicht; eine Nachfrage nennt das Modell, „Ja, löschen“ schickt `/api/delete` |
+| **Löschen** | erst wenn ein Modell geöffnet ist: Knopf am Modelfile-Editor und in der Abhängigkeitsübersicht; die Nachfrage nennt das Modell, aber nichts ist vorausgewählt – erst „Abbrechen“ oder „Löschen bestätigen“ löst `/api/delete` aus, die Eingabetaste nicht |
 | **Ausrollen** | Modell öffnen, „⇄ Ausrollen“: Ziel-Endpunkt und Name wählen. Übertragen wird das Rezept (FROM, Parameter, Template, System), nicht die Gewichte – die Basis muss auf dem Ziel liegen oder auf Wunsch vorher gezogen werden |
 | **Laden / Entladen** | je Zeile: lädt ein Modell in den Speicher (`keep_alive` 30 min) oder nimmt es heraus (`keep_alive` 0) – das Gegenstück zu `ollama run` |
+| **Importieren** (Reiter) | Modellnamen von ollama.com eintragen, Ziel-Endpunkt wählen: `/api/pull` läuft im Hintergrund, der Fortschritt steht im Reiter – die Seite bleibt bedienbar |
+| **Chat** (Reiter) | Modell des gewählten Endpunkts aussuchen, Frage tippen: die Antwort von `/api/chat` erscheint im Tippen, „Stoppen“ bricht ab, „Neuer Chat“ beginnt von vorn – der Verlauf bleibt je Endpunkt im Browser und alles andere bleibt daneben bedienbar |
 | **Modell anklicken** | Übersicht: worauf es aufbaut, welche Modelle darauf aufbauen, Geschwister – mit „Dieses Modell löschen“ |
 | **Spaltenkopf anklicken** | sortiert nach Modell, Größe, Familie, Parameterzahl, Quantisierung oder Änderungsdatum; zweiter Klick dreht um, dritter stellt die Server-Reihenfolge wieder her |
 | **＋ Endpunkt** | neuen Endpunkt mit Name und URL eintragen (URL wird vorher geprüft) oder einen entfernen; beides landet in `config.json` |
@@ -182,6 +193,55 @@ dort, antwortet Ollama mit seinem Fehler und das Werkzeug reicht ihn durch.
 Gewichte wandern nie zwischen zwei Hosts: Ollama hat keinen Weg, Blobs
 auszuliefern. Ohne Dateizugriff (SSH/scp, geteiltes Verzeichnis) lässt sich ein
 aus einer GGUF-Datei gebautes Modell gar nicht bewegen.
+
+## Modelle importieren
+
+Der Reiter **Importieren** nimmt einen Modellnamen, wie er in der
+[Modellliste von ollama.com](https://ollama.com/library) steht – etwa
+`flint-1.1:latest` – und zieht ihn mit `/api/pull` auf den gewählten Endpunkt.
+Der Aufruf blockiert nicht: `POST /api/importieren` startet einen
+Hintergrund-Thread und antwortet sofort mit `202` und einem Auftrag;
+`GET /api/importieren` liefert den Stand (Zustand, Statuszeile, Prozent,
+geladene und gesamte Bytes). Die Oberfläche fragt ihn alle zwei Sekunden ab.
+
+Der Import läuft weiter, wenn der Reiter gewechselt oder die Seite geschlossen
+wird – der Thread gehört dem Dienst. Nur Endpunkte mit `"schreiben": true`
+nehmen einen Import an. Derselbe Name auf demselben Endpunkt wird nicht doppelt
+gestartet: solange ein Auftrag läuft, kommt er zurück.
+
+Abgelegte Aufträge verschwinden nach 12 Stunden, spätestens ab 20 Einträgen.
+Ein hängender Pull endet nach einer Stunde mit Fehler.
+
+Jeder laufende Auftrag hat einen **Abbrechen**-Knopf. Er meldet
+`POST /api/importieren/abbrechen` mit der Auftragsnummer; der Dienst trennt
+die Verbindung zu Ollama, und der Auftrag verschwindet aus der Liste, sobald
+der Pull wirklich steht – aufgeräumt statt als Zeile stehen gelassen. Bereits
+beendete Aufträge bleiben unberührt – ein zweiter Aufruf ändert nichts.
+
+## Chat
+
+Der Reiter **Chat** schickt den Verlauf an `/api/chat` des oben gewählten
+Endpunkts. Der Dienst reicht Ollamas NDJSON-Zeilen einzeln durch, sobald sie
+kommen (`Content-Type: application/x-ndjson`); die Oberfläche hängt jedes
+Textstück an die Antwort und scrollt mit. Bis die erste Zeile da ist, steht
+„<Modell> antwortet …“ über dem Eingabefeld.
+
+Der Chat blockiert nichts. Der Dienst ist threaded: eine lange Antwort belegt
+nur ihren eigenen Thread, Modelle, Importe und Endpunkte bleiben erreichbar,
+und der Browser wartet asynchron weiter.
+
+Der Verlauf liegt im Browser (nicht auf dem Server), je Endpunkt getrennt unter
+`ollamaskope-chat-verlauf` im `localStorage`, und übersteht ein Neuladen der
+Seite. Wechselt man oben den Endpunkt, wird die Modellliste neu gefüllt, der
+Chat dieses Endpunkts wieder aufgenommen (mit dem dort zuletzt gewählten
+Modell) und eine noch laufende Antwort des alten Endpunkts beendet. „Neuer
+Chat“ leert den Verlauf des aktuellen Endpunkts; die anderen bleiben liegen.
+„Stoppen“ beendet den Strom vorzeitig.
+
+Geprüft wird vor dem Strom: Modellname, Rollen (`user`, `assistant`, `system`),
+höchstens 100 Nachrichten und 32.000 Zeichen je Nachricht. Fehler des
+Endpunkts können nach den Kopfzeilen nicht mehr als HTTP-Fehler kommen – sie
+reisen als `{"error": "…"}` in der letzten Zeile mit.
 
 ## Konfiguration (`config.json`)
 
@@ -275,7 +335,7 @@ cd ~/ollamaskope
 python3 -m unittest discover -s tests -v
 ```
 
-Zurzeit sind es 40 Tests.
+Zurzeit sind es 48 Tests.
 
 ## Lizenz
 

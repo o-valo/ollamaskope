@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
@@ -79,7 +80,10 @@ class FakeOllama:
         self.modelle = _startmodelle()
         self.erzeugt: list[dict[str, Any]] = []
         self.zieht: list[str] = []
+        # Abbrüche, die der Ersatz bemerkt hat (Schreibfehler am getrennten Socket).
+        self.abgebrochen: list[str] = []
         self.kopiert: list[tuple[str, str]] = []
+        self.chats: list[dict[str, Any]] = []
         self.geloescht: list[str] = []
         self.ladeauftraege: list[dict[str, Any]] = []
         self.geladen = ["qwen-test:7b"]
@@ -177,6 +181,9 @@ class Handler(BaseHTTPRequestHandler):
                 200, {"model": modell, "done": True, "done_reason": grund}
             )
             return
+        if self.path.startswith("/api/chat"):
+            self._chat(daten)
+            return
         if self.path.startswith("/api/pull"):
             self._ziehen(daten)
             return
@@ -241,8 +248,44 @@ class Handler(BaseHTTPRequestHandler):
             return
         self._json(404, {"error": "unbekannter Pfad"})
 
+    def _chat(self, daten: dict[str, Any]) -> None:
+        """Antwort als NDJSON-Strom: die letzte Frage wird zurückgegeben.
+
+        Zwei Textstücke genügen, um zu prüfen, dass das Werkzeug Zeilen
+        durchreicht statt zu sammeln – die Oberfläche baut daraus die Antwort.
+        """
+        self.fake.chats.append(daten)
+        modell = str(daten.get("model") or "")
+        if modell not in self.fake.modelle:
+            self._json(404, {"error": f"model '{modell}' not found"})
+            return
+        nachrichten = daten.get("messages") or []
+        letzte = ""
+        if isinstance(nachrichten, list) and nachrichten:
+            letzte = str(nachrichten[-1].get("content") or "")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        for text, fertig in ((f"Du sagst: {letzte}", False), (" (Ende)", True)):
+            zeile = {
+                "model": modell,
+                "message": {"role": "assistant", "content": text},
+                "done": fertig,
+            }
+            if fertig:
+                zeile["done_reason"] = "stop"
+            self.wfile.write((json.dumps(zeile, ensure_ascii=False) + "\n").encode("utf-8"))
+        self.close_connection = True
+
     def _ziehen(self, daten: dict[str, Any]) -> None:
-        """Wie ein Pull aus der Registry: Modell landet im Bestand."""
+        """Wie ein Pull aus der Registry: Modell landet im Bestand.
+
+        Namen mit „langsam“ ziehen sich absichtlich über rund drei Sekunden –
+        nur so lässt sich ein Abbruch mitten im Pull prüfen. Bleibt das
+        Schreiben stecken (der Client hat die Verbindung getrennt), landet der
+        Name in `fake.abgebrochen`.
+        """
         name = str(daten.get("model") or "")
         self.fake.zieht.append(name)
         if name and name not in self.fake.modelle:
@@ -254,17 +297,26 @@ class Handler(BaseHTTPRequestHandler):
                 "digest": "gezogen",
                 "details": {"family": "qwen3"},
             }
+        langsam = name.startswith("langsam")
+        zeilen = [
+            {"status": "pulling manifest"},
+            *[
+                {"status": "downloading", "total": 1000, "completed": stand}
+                for stand in range(25, 1001, 25)
+            ],
+            {"status": "success"},
+        ]
         self.send_response(200)
         self.send_header("Content-Type", "application/x-ndjson")
         self.send_header("Connection", "close")
         self.end_headers()
-        for zeile in (
-            {"status": "pulling manifest"},
-            {"status": "downloading", "total": 1000, "completed": 250},
-            {"status": "downloading", "total": 1000, "completed": 1000},
-            {"status": "success"},
-        ):
-            self.wfile.write((json.dumps(zeile) + "\n").encode("utf-8"))
+        try:
+            for zeile in zeilen:
+                self.wfile.write((json.dumps(zeile) + "\n").encode("utf-8"))
+                if langsam:
+                    time.sleep(0.1)
+        except (BrokenPipeError, ConnectionResetError):
+            self.fake.abgebrochen.append(name)
         self.close_connection = True
 
     def _loeschen(self, daten: dict[str, Any]) -> None:
