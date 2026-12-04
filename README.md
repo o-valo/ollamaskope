@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="ollamaskope.jpg" alt="Ollamaskope V.1.2.0 " width="100%">
+  <img src="ollamaskope.jpg" alt="Ollamaskope V.1.3.0 " width="100%">
 </p>
 
 German: [README.ger.md](README.ger.md)
@@ -96,6 +96,7 @@ python3 ollamaskope.py --port 8090
 | Step | What happens |
 |---|---|
 | Pick an endpoint | list comes from `/api/tags`, loaded models are marked |
+| **Read / Write** (switch in the header) | green = read only, red = write. Writing lasts **5 minutes** and flips back by itself; while it is green, create, delete, roll-out and import answer with **403** |
 | **Modelfile** | `/api/show` becomes an editable Modelfile; “Als Datei” saves it as `Modelfile` |
 | Enter a name, **Modell erzeugen** | `/api/create` streams its progress into the log |
 | **Delete** | only once a model is open: button in the Modelfile editor and in the dependency view; the confirmation names the model but preselects nothing – only “Cancel” or “Confirm delete” calls `/api/delete`, Enter does not |

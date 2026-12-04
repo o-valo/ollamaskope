@@ -11,6 +11,13 @@ const TEXTE = {
     "kopf.endpunkt": "Endpunkt",
     "kopf.endpunktNeu": "＋ Endpunkt",
     "kopf.aktualisieren": "Aktualisieren",
+    "schalter.schreibfenster": "Umschalten: Lesen oder Schreiben (Schreiben gilt 5 Minuten)",
+    "schreibfenster.lesen": "Lesen",
+    "schreibfenster.rest": "Schreiben {0}",
+    "schreibfenster.an": "Schreiben ist 5 Minuten frei.",
+    "schreibfenster.aus": "Wieder auf Lesen gestellt.",
+    "schreibfenster.zu": "Schreibfenster ist zu – oben auf „Schreiben“ stellen.",
+    "schreibfenster.fehler": "Schalter nicht erreichbar: {0}",
     "schalter.sprache": "Sprache umschalten: Deutsch / English",
     "schalter.hell": "Helles Design einschalten",
     "schalter.dunkel": "Dunkles Design einschalten",
@@ -181,6 +188,13 @@ const TEXTE = {
     "kopf.endpunkt": "Endpoint",
     "kopf.endpunktNeu": "＋ Endpoint",
     "kopf.aktualisieren": "Refresh",
+    "schalter.schreibfenster": "Toggle: read or write (writing lasts 5 minutes)",
+    "schreibfenster.lesen": "Read",
+    "schreibfenster.rest": "Write {0}",
+    "schreibfenster.an": "Writing is allowed for 5 minutes.",
+    "schreibfenster.aus": "Back to read-only.",
+    "schreibfenster.zu": "Write window is closed – switch to “Write” at the top.",
+    "schreibfenster.fehler": "Switch unreachable: {0}",
     "schalter.sprache": "Switch language: German / English",
     "schalter.hell": "Switch to light theme",
     "schalter.dunkel": "Switch to dark theme",
@@ -397,6 +411,7 @@ function spracheAnwenden() {
   if (zustand.endpunkte.length) {
     zeichnen();
     schreibrechteAnwenden();
+    schreibfensterZeichnen();
   }
   importEndpunkteFuellen();
   importZeichnen();
@@ -455,6 +470,8 @@ const zustand = {
   abhModell: null,
   epWeg: null,
   sortierung: { feld: null, richtung: "auf" },
+  schreibfenster: { an: false, rest: 0 },
+  dokuHash: "",
 };
 
 // Laufende Nummer der Modellabfragen. Jede neue Ladung zählt hoch; Antworten
@@ -504,6 +521,7 @@ async function anfrage(pfad, optionen = {}) {
     ...optionen,
     headers: {
       "X-Anfrage": "ollamaskope",
+      ...(zustand.dokuHash ? { "X-Gelesen": zustand.dokuHash } : {}),
       "Content-Type": "application/json",
       ...(optionen.headers || {}),
     },
@@ -527,7 +545,89 @@ function aktuellerEndpunkt() {
 
 function schreibbar() {
   const ep = aktuellerEndpunkt();
-  return Boolean(ep && ep.schreiben);
+  return Boolean(ep && ep.schreiben && zustand.schreibfenster.an);
+}
+
+// Schreibfenster (oben der Schalter): grün = nur lesen, rot = schreiben.
+// Der Server schließt es nach fünf Minuten von selbst; der Browser zählt nur
+// mit und fragt danach nach dem echten Stand.
+function schreibfensterZeichnen() {
+  const knopf = $("schreibschalter");
+  if (!knopf) return;
+  const an = zustand.schreibfenster.an;
+  knopf.classList.toggle("lesen", !an);
+  knopf.classList.toggle("schreiben", an);
+  knopf.setAttribute("aria-pressed", an ? "true" : "false");
+  knopf.title = t("schalter.schreibfenster");
+  const text = $("schreibschalter-text");
+  if (!text) return;
+  if (!an) {
+    text.textContent = t("schreibfenster.lesen");
+    return;
+  }
+  const minuten = Math.floor(zustand.schreibfenster.rest / 60);
+  const sekunden = String(zustand.schreibfenster.rest % 60).padStart(2, "0");
+  text.textContent = t("schreibfenster.rest", `${minuten}:${sekunden}`);
+}
+
+// Die Bedienung muss im Kontext gewesen sein, bevor geschrieben wird: der
+// Server nimmt Schreibzugriffe nur mit dem Fingerabdruck der README an.
+// Beim Laden der Seite wird sie abgerufen; ohne Hash bleibt Schreiben zu.
+async function handbuchHolen() {
+  try {
+    const daten = await anfrage("/api/handbuch");
+    zustand.dokuHash = String(daten.hash || "");
+  } catch {
+    /* Ohne Hash bleibt Schreiben gesperrt – der Server sagt es dann. */
+  }
+}
+
+function schreibrechteErneuern() {
+  schreibfensterZeichnen();
+  schreibrechteAnwenden();
+  importRechteAnwenden();
+}
+
+async function schreibfensterHolen() {
+  try {
+    const daten = await anfrage("/api/schreibfenster");
+    zustand.schreibfenster = {
+      an: Boolean(daten.an),
+      rest: Number(daten.rest) || 0,
+    };
+  } catch {
+    /* Der Schalter ist Beiwerk – ein Fehler hier blockiert die Seite nicht. */
+  }
+  schreibrechteErneuern();
+}
+
+async function schreibfensterUmschalten() {
+  const an = !zustand.schreibfenster.an;
+  try {
+    const daten = await anfrage("/api/schreibfenster", {
+      method: "POST",
+      body: JSON.stringify({ an }),
+    });
+    zustand.schreibfenster = {
+      an: Boolean(daten.an),
+      rest: Number(daten.rest) || 0,
+    };
+    toast(t(an ? "schreibfenster.an" : "schreibfenster.aus"));
+  } catch (fehler) {
+    toast(t("schreibfenster.fehler", fehler.message || fehler), "fehler");
+  }
+  schreibrechteErneuern();
+}
+
+function schreibfensterTicken() {
+  if (!zustand.schreibfenster.an) return;
+  zustand.schreibfenster.rest = Math.max(0, zustand.schreibfenster.rest - 1);
+  if (zustand.schreibfenster.rest === 0) {
+    // Zeit abgelaufen: der Server hat längst zugemacht, hier nur nachziehen.
+    schreibfensterHolen();
+    return;
+  }
+  schreibfensterZeichnen();
 }
 
 async function endpunkteLaden(bevorzugt = null) {
@@ -700,10 +800,13 @@ function importRechteAnwenden() {
   const knopf = $("import-start");
   if (!knopf) return;
   const ep = zustand.endpunkte.find((eintrag) => eintrag.id === $("import-endpunkt").value);
-  const gesperrt = !ep || !ep.schreiben;
+  const nurLesen = !ep || !ep.schreiben;
+  const gesperrt = nurLesen || !zustand.schreibfenster.an;
   knopf.disabled = gesperrt;
-  knopf.title = gesperrt ? t("import.gesperrt") : "";
-  $("import-gesperrt").hidden = !gesperrt;
+  knopf.title = nurLesen
+    ? t("import.gesperrt")
+    : (gesperrt ? t("schreibfenster.zu") : "");
+  $("import-gesperrt").hidden = !nurLesen;
 }
 
 function importZeichnen() {
@@ -1248,11 +1351,14 @@ function zeichnen() {
 
 function schreibrechteAnwenden() {
   const darf = schreibbar();
+  // Der config-Hinweis gilt nur für Endpunkte mit "schreiben": false; ist bloß
+  // das Schreibfenster zu, erklärt das der rote Schalter oben.
   $("erzeugen").disabled = !darf;
-  $("schreib-hinweis").hidden = darf;
+  const endpunktSchreibbar = Boolean(aktuellerEndpunkt()?.schreiben);
+  $("schreib-hinweis").hidden = endpunktSchreibbar;
   const hinweis = $("liste-hinweis");
-  hinweis.hidden = darf;
-  hinweis.textContent = darf ? "" : t("schreib.hinweis");
+  hinweis.hidden = endpunktSchreibbar;
+  hinweis.textContent = endpunktSchreibbar ? "" : t("schreib.hinweis");
   const editorKnopf = $("modell-loeschen");
   editorKnopf.hidden = !zustand.modelfileModell;
   editorKnopf.disabled = !darf;
@@ -1651,6 +1757,10 @@ async function start() {
   spracheAnwenden();
   $("sprache").addEventListener("click", spracheUmschalten);
   $("thema").addEventListener("click", themaUmschalten);
+  await handbuchHolen();
+  $("schreibschalter").addEventListener("click", schreibfensterUmschalten);
+  setInterval(schreibfensterTicken, 1000);
+  setInterval(schreibfensterHolen, 60000);
 
   try {
     await endpunkteLaden();
@@ -1798,6 +1908,7 @@ async function start() {
   chatZeichnen();
   reiterWechseln(aktiverReiter);
   chatVerlaufSpeichern();
+  await schreibfensterHolen();
   await modelleLaden();
   await importeLaden();
 }

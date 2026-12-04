@@ -21,6 +21,12 @@
         <button id="thema" class="knopf klein" type="button"
           data-i18n-title="schalter.hell" title="Helles Design einschalten">☀</button>
       </div>
+      <button id="schreibschalter" class="schalter lesen" type="button"
+        aria-pressed="false" data-i18n-title="schalter.schreibfenster"
+        title="Umschalten: Lesen oder Schreiben (Schreiben gilt 5 Minuten)">
+        <span class="schalter-punkt" aria-hidden="true"></span>
+        <span id="schreibschalter-text" data-i18n="schreibfenster.lesen">Lesen</span>
+      </button>
       <label for="endpunkt" data-i18n="kopf.endpunkt">Endpunkt</label>
       <select id="endpunkt"></select>
       <button id="endpunkte-verwalten" class="knopf" type="button" data-i18n="kopf.endpunktNeu">＋ Endpunkt</button>

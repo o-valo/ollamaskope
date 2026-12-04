@@ -259,6 +259,37 @@ main {
 .knopf:hover:not(:disabled) { background: var(--knopf-hover); border-color: var(--rand-stark); }
 .knopf:disabled { opacity: 0.45; cursor: not-allowed; }
 .knopf.klein { padding: 4px 9px; font-size: 12.5px; }
+
+/* Schreibfenster: grün = lesen, rot = schreiben (5 Minuten, dann von selbst zurück) */
+.schalter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--rand-stark);
+  background: var(--knopf);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.schalter:hover:not(:disabled) { background: var(--knopf-hover); }
+.schalter:focus-visible { outline: 2px solid var(--akzent); outline-offset: 2px; }
+.schalter .schalter-punkt {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.schalter.lesen { color: var(--gut); border-color: var(--gut-rand); }
+.schalter.schreiben {
+  color: var(--gefahr);
+  border-color: var(--gefahr-rand-stark);
+  background: var(--gefahr-flaeche);
+}
 .knopf.primaer { background: var(--primaer); border-color: var(--primaer-rand); }
 .knopf.primaer:hover:not(:disabled) { background: var(--primaer-hover); }
 .knopf.gefahr { background: var(--gefahr-knopf); border-color: var(--gefahr-rand-stark); }

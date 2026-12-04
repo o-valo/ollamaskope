@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="ollamaskope.jpg" alt="Ollamaskope V.1.2.0 " width="100%">
+  <img src="ollamaskope.jpg" alt="Ollamaskope V.1.3.0 " width="100%">
 </p>
 
 English: [README.md](README.md)
@@ -97,6 +97,7 @@ python3 ollamaskope.py --port 8090
 | Schritt | Was passiert |
 |---|---|
 | Endpunkt wählen | Liste kommt von `/api/tags`, geladene Modelle werden markiert |
+| **Lesen / Schreiben** (Schalter oben) | grün = nur lesen, rot = schreiben. Schreiben gilt **5 Minuten** und springt dann von selbst auf grün zurück; solange er grün ist, antwortet der Server auf Erzeugen, Löschen, Ausrollen und Importieren mit **403** |
 | **Modelfile** | `/api/show` wird zu einem bearbeitbaren Modelfile; „Als Datei“ speichert es als `Modelfile` |
 | Namen eintragen, **Modell erzeugen** | `/api/create` läuft streamend, Fortschritt steht im Log |
 | **Löschen** | erst wenn ein Modell geöffnet ist: Knopf am Modelfile-Editor und in der Abhängigkeitsübersicht; die Nachfrage nennt das Modell, aber nichts ist vorausgewählt – erst „Abbrechen“ oder „Löschen bestätigen“ löst `/api/delete` aus, die Eingabetaste nicht |
@@ -107,6 +108,50 @@ python3 ollamaskope.py --port 8090
 | **Modell anklicken** | Übersicht: worauf es aufbaut, welche Modelle darauf aufbauen, Geschwister – mit „Dieses Modell löschen“ |
 | **Spaltenkopf anklicken** | sortiert nach Modell, Größe, Familie, Parameterzahl, Quantisierung oder Änderungsdatum; zweiter Klick dreht um, dritter stellt die Server-Reihenfolge wieder her |
 | **＋ Endpunkt** | neuen Endpunkt mit Name und URL eintragen (URL wird vorher geprüft) oder einen entfernen; beides landet in `config.json` |
+
+## Lesen und Schreiben
+
+Oben neben der Endpunktauswahl steht ein Schalter: **grün „Lesen“**, **rot
+„Schreiben“**. Er gilt für den ganzen Dienst, nicht je Rechner – Schreiben ist
+eine bewusste Entscheidung für fünf Minuten.
+
+- Umschalten auf **Schreiben** öffnet das Fenster für **300 Sekunden**; die
+  Restzeit steht im Schalter. Danach ist es zu, ohne dass jemand klicken muss.
+- Betroffen sind die vier schreibenden Wege: **Importieren**, **Löschen**,
+  **Modell erzeugen**, **Ausrollen**. Bei geschlossenem Fenster antwortet der
+  Server mit `403` und dem Hinweis auf den Schalter; die Knöpfe in der
+  Oberfläche sind ausgegraut. Lesen, Laden, Entladen und Chat bleiben frei.
+- Der Zustand liegt im Dienst, nicht im Browser: ein Neustart schließt das
+  Fenster, ein zweiter Browser sieht denselben Stand.
+  `GET /api/schreibfenster` → `{"an": true|false, "rest": Sekunden, "sekunden": 300}`,
+  `POST /api/schreibfenster` mit `{"an": true}` öffnet, `{"an": false}` schließt.
+- Der Schalter ist eine **Bremse gegen den schnellen Klick**, keine Anmeldung:
+  wer die Seite öffnen darf, kann ihn umlegen – aber dann steht er rot und
+  sichtbar auf fünf Minuten begrenzt.
+
+### Erst lesen, dann schreiben
+
+Schreiben verlangt außerdem, dass diese Bedienung **gelesen** wurde. Der
+Dienst nimmt einen schreibenden Aufruf nur mit dem Kopf `X-Gelesen` an, und
+dessen Wert ist der Fingerabdruck dieser Datei:
+
+```bash
+curl -s http://127.0.0.1:8090/api/handbuch
+# {"hash": "<12 Zeichen>", "text": "… diese Datei im Wortlaut …"}
+```
+
+Ohne passenden Kopf antwortet der Dienst mit `403`:
+
+```json
+{"fehler": "Die Bedienung ist nicht gelesen: erst GET /api/handbuch abrufen, …",
+ "doku": "/api/handbuch"}
+```
+
+Die Oberfläche holt den Fingerabdruck beim Laden der Seite und schickt ihn
+bei jedem Aufruf mit. Ändert sich diese Datei, passt der alte Kopf nicht
+mehr – das ist Absicht: die Bedienung, die man gelesen hat, ist die, die gilt.
+Wer den Hash aus der Datei selbst berechnet, hat sie damit auch gelesen; es
+ist eine Bremse gegen „irgendwie geschrieben“, keine Festung.
 
 Jeder Lade- und Entladeversuch landet zusätzlich in `laden.log` neben dem
 Programm – eine Zeile je Versuch, mit Tabulatoren getrennt:

@@ -39,6 +39,7 @@ Deshalb zerlegt dieses Programm das Modelfile selbst und sendet `from`,
 from __future__ import annotations
 
 import argparse
+import hashlib
 import http.client
 import json
 import os
@@ -57,7 +58,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlparse
 from urllib.request import Request, urlopen
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 SCRIPT_DIR = Path(__file__).resolve().parent
 STATIC_DIR = SCRIPT_DIR / "static"
 
@@ -1105,6 +1106,61 @@ IMPORT_TIMEOUT = 3600.0
 IMPORT_TTL = 12 * 3600.0
 IMPORT_MAX = 20
 
+# Schreibfenster: Erzeugen, Löschen, Ausrollen und Importieren sind nur frei,
+# solange der Schalter in der Oberfläche auf „Schreiben“ steht. Er springt nach
+# fünf Minuten von selbst zurück. Das ist eine Bremse gegen den schnellen Klick,
+# keine Anmeldung – wer den Schalter umlegt, sieht es oben in Rot.
+SCHREIBFENSTER_SEKUNDEN = 300.0
+schreibfenster = {"bis": 0.0}
+schreibfenster_sperre = threading.Lock()
+
+
+def schreibfenster_rest(jetzt: float | None = None) -> float:
+    """Verbleibende Sekunden; 0 heißt zu."""
+    jetzt = time.time() if jetzt is None else jetzt
+    with schreibfenster_sperre:
+        return max(0.0, schreibfenster["bis"] - jetzt)
+
+
+def schreibfenster_an() -> bool:
+    return schreibfenster_rest() > 0
+
+
+def schreibfenster_stand() -> dict[str, Any]:
+    rest = schreibfenster_rest()
+    return {
+        "an": rest > 0,
+        "rest": int(rest),
+        "sekunden": int(SCHREIBFENSTER_SEKUNDEN),
+    }
+
+
+HANDBUCH_DATEI = Path(__file__).with_name("README.ger.md")
+
+
+def handbuch_hash() -> str:
+    """Kurzer Fingerabdruck der Bedienungsanleitung (README.ger.md)."""
+    try:
+        return hashlib.sha256(HANDBUCH_DATEI.read_bytes()).hexdigest()[:12]
+    except OSError:
+        return ""
+
+
+def handbuch_text() -> str:
+    """Die Bedienungsanleitung im Wortlaut – für Agenten, die sie lesen müssen."""
+    try:
+        return HANDBUCH_DATEI.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+
+
+def schreibfenster_setzen(an: bool) -> dict[str, Any]:
+    with schreibfenster_sperre:
+        schreibfenster["bis"] = (
+            time.time() + SCHREIBFENSTER_SEKUNDEN if an else 0.0
+        )
+    return schreibfenster_stand()
+
 importe: dict[str, dict[str, Any]] = {}
 import_sperre = threading.Lock()
 import_zaehler = 0
@@ -1463,6 +1519,15 @@ def make_handler(
                     HTTPStatus.OK, gesundheit(list(endpunkte.values()))
                 )
                 return
+            if route == "/api/schreibfenster":
+                self._json(HTTPStatus.OK, schreibfenster_stand())
+                return
+            if route == "/api/handbuch":
+                self._json(
+                    HTTPStatus.OK,
+                    {"hash": handbuch_hash(), "text": handbuch_text()},
+                )
+                return
             if route == "/api/importieren":
                 self._json(HTTPStatus.OK, {"importe": import_auftraege()})
                 return
@@ -1548,6 +1613,12 @@ def make_handler(
 
             route = urlparse(self.path).path.rstrip("/") or "/"
             try:
+                if route == "/api/schreibfenster":
+                    self._json(
+                        HTTPStatus.OK,
+                        schreibfenster_setzen(bool(daten.get("an"))),
+                    )
+                    return
                 if route == "/api/endpunkte":
                     self._endpunkt_hinzufuegen(daten)
                     return
@@ -1984,16 +2055,37 @@ def make_handler(
             return ep
 
         def _darf_schreiben(self, ep: dict[str, Any]) -> bool:
-            if ep["schreiben"]:
-                return True
-            self._json(
-                HTTPStatus.FORBIDDEN,
-                {
-                    "fehler": f"{ep['name']} ist schreibgeschützt – in config.json "
-                    'beim Endpunkt "schreiben": true setzen.'
-                },
-            )
-            return False
+            if not ep["schreiben"]:
+                self._json(
+                    HTTPStatus.FORBIDDEN,
+                    {
+                        "fehler": f"{ep['name']} ist schreibgeschützt – in config.json "
+                        'beim Endpunkt "schreiben": true setzen.'
+                    },
+                )
+                return False
+            if not schreibfenster_an():
+                self._json(
+                    HTTPStatus.FORBIDDEN,
+                    {
+                        "fehler": "Schreibfenster ist zu – oben auf „Schreiben“ "
+                        f"stellen (gilt {int(SCHREIBFENSTER_SEKUNDEN / 60)} Minuten)."
+                    },
+                )
+                return False
+            gelesen = (self.headers.get("X-Gelesen") or "").strip()
+            if gelesen != handbuch_hash():
+                self._json(
+                    HTTPStatus.FORBIDDEN,
+                    {
+                        "fehler": "Die Bedienung ist nicht gelesen: erst GET /api/handbuch "
+                        "abrufen, dann den Kopf X-Gelesen mit dem dort genannten hash "
+                        "mitschicken. Schreiben ohne Lesen gibt es hier nicht.",
+                        "doku": "/api/handbuch",
+                    },
+                )
+                return False
+            return True
 
         def _koerper(self) -> dict[str, Any] | None:
             try:

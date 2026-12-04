@@ -1,5 +1,30 @@
 # Änderungen
 
+## 1.3.0 – 03.12.2026
+
+- **Schalter Lesen / Schreiben** oben neben der Endpunktauswahl: grün „Lesen“,
+  rot „Schreiben“. Schreiben gilt **5 Minuten** und springt von selbst zurück;
+  die Restzeit steht im Schalter.
+- Solange das Fenster zu ist, antworten Importieren, Löschen, Modell erzeugen
+  und Ausrollen mit **403** und dem Hinweis auf den Schalter; die Knöpfe in der
+  Oberfläche sind ausgegraut. Lesen, Laden, Entladen und Chat bleiben frei.
+- Neu: `GET /api/schreibfenster` (`an`, `rest`, `sekunden`) und
+  `POST /api/schreibfenster` mit `{"an": true|false}`. Der Zustand liegt im
+  Dienst – ein Neustart schließt das Fenster.
+- Grund: Ein Klick im Löschdialog und ein 9-GB-Import sollen eine bewusste
+  Entscheidung sein, kein Reflex. Der Schalter ist eine Bremse, keine Anmeldung:
+  wer die Seite öffnen darf, kann ihn umlegen – aber sichtbar und befristet.
+- **Schreiben setzt Lesen voraus.** `GET /api/handbuch` liefert diese
+  Bedienungsanleitung im Wortlaut samt Fingerabdruck (`hash`); schreibende
+  Aufrufe brauchen den Kopf `X-Gelesen: <hash>`, sonst `403` mit dem Weg
+  dorthin. Die Oberfläche holt den Hash beim Laden und schickt ihn mit.
+  Grund: Eine Regel in einer Datei wird gelesen oder auch nicht – die Kette
+  zwischen „steht in der Doku“ und „war im Kontext“ muss der Dienst ziehen,
+  nicht die Disziplin. Ändert sich die Datei, passt der alte Kopf nicht mehr.
+- Prüfung: `GET /api/handbuch` → 17.934 Zeichen, Hash `606d1182ef6c`;
+  ohne Kopf `403` („Bedienung ist nicht gelesen“), mit Kopf kommt derselbe
+  Aufruf bis zur Bestätigungsprüfung durch (`400`). 50 Tests grün.
+
 ## 1.2.0 – 03.12.2026
 
 - **Reiter „Chat“.** Modell wählen, Frage tippen, Antwort erscheint im Tippen.

@@ -48,6 +48,9 @@ class EinfacheConfigTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
+        # Das Schreibfenster (5 Minuten) ist im Betrieb zu; die Tests prüfen
+        # Schreibwege und öffnen es deshalb einmal je Klasse.
+        werkzeug.schreibfenster_setzen(True)
         cls.fake, cls.fake_thread, cls.fake_server = fake_modul.starten()
         cls.fake_url = f"http://127.0.0.1:{cls.fake_server.server_address[1]}"
 
@@ -228,6 +231,7 @@ endpunkt = http://10.0.0.81:11434
             )
             anfrage.add_header("Content-Type", "application/json")
             anfrage.add_header("X-Anfrage", "ollamaskope")
+            anfrage.add_header("X-Gelesen", werkzeug.handbuch_hash())
             with urllib.request.urlopen(anfrage, timeout=10) as antwort:
                 self.assertEqual(antwort.status, 200)
         finally:
@@ -304,6 +308,8 @@ class AusrollTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
+        # Schreibfenster öffnen: Ausrollen ist ein Schreibweg.
+        werkzeug.schreibfenster_setzen(True)
         cls.quelle_fake, cls.quelle_thread, cls.quelle_server = fake_modul.starten()
         cls.ziel_fake, cls.ziel_thread, cls.ziel_server = fake_modul.starten()
         cls.tmpdir = tempfile.TemporaryDirectory()
@@ -367,6 +373,7 @@ class AusrollTest(unittest.TestCase):
         )
         anfrage.add_header("Content-Type", "application/json")
         anfrage.add_header("X-Anfrage", "ollamaskope")
+        anfrage.add_header("X-Gelesen", werkzeug.handbuch_hash())
         try:
             with urllib.request.urlopen(anfrage, timeout=15) as antwort:
                 return antwort.status, antwort.read().decode("utf-8")
@@ -464,6 +471,8 @@ class AusrollGgufTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
+        # Schreibfenster öffnen: Ausrollen ist ein Schreibweg.
+        werkzeug.schreibfenster_setzen(True)
         cls.quelle_fake, cls.quelle_thread, cls.quelle_server = fake_modul.starten()
         cls.ziel_fake, cls.ziel_thread, cls.ziel_server = fake_modul.starten()
         cls.tmpdir = tempfile.TemporaryDirectory()
@@ -521,6 +530,7 @@ class AusrollGgufTest(unittest.TestCase):
         )
         anfrage.add_header("Content-Type", "application/json")
         anfrage.add_header("X-Anfrage", "ollamaskope")
+        anfrage.add_header("X-Gelesen", werkzeug.handbuch_hash())
         try:
             with urllib.request.urlopen(anfrage, timeout=15) as antwort:
                 return antwort.status, antwort.read().decode("utf-8")
@@ -563,6 +573,9 @@ class AusrollGgufTest(unittest.TestCase):
 class WerkzeugTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
+        # Das Schreibfenster (5 Minuten) ist im Betrieb zu; die Tests prüfen
+        # Schreibwege und öffnen es deshalb einmal je Klasse.
+        werkzeug.schreibfenster_setzen(True)
         cls.fake, cls.fake_thread, cls.fake_server = fake_modul.starten()
         port = cls.fake_server.server_address[1]
         fake_url = f"http://127.0.0.1:{port}"
@@ -621,6 +634,7 @@ class WerkzeugTest(unittest.TestCase):
         methode: str = "GET",
         daten: dict[str, Any] | None = None,
         kopf: bool = True,
+        gelesen: bool = True,
     ) -> tuple[int, str]:
         rumpf = None if daten is None else json.dumps(daten).encode("utf-8")
         anfrage = urllib.request.Request(self.basis + pfad, data=rumpf, method=methode)
@@ -628,6 +642,8 @@ class WerkzeugTest(unittest.TestCase):
             anfrage.add_header("Content-Type", "application/json")
         if kopf:
             anfrage.add_header("X-Anfrage", "ollamaskope")
+        if kopf and gelesen:
+            anfrage.add_header("X-Gelesen", werkzeug.handbuch_hash())
         try:
             with urllib.request.urlopen(anfrage, timeout=10) as antwort:
                 return antwort.status, antwort.read().decode("utf-8")
@@ -964,6 +980,53 @@ class WerkzeugTest(unittest.TestCase):
         self.assertIn("Bestätigung", json.loads(text)["fehler"])
         self.assertIn("klein:latest", self.fake.modelle)
         self.assertEqual(self.fake.geloescht, [])
+
+    def test_schreiben_ohne_bedienung_verweigert(self) -> None:
+        """Schreiben ohne gelesene Bedienung: drittes Siegel, 403 mit Weg."""
+        code, text = self.ruf(
+            "/api/loeschen",
+            "POST",
+            {
+                "endpunkt": "fake",
+                "modell": "klein:latest",
+                "bestaetigung": "klein:latest",
+            },
+            gelesen=False,
+        )
+        self.assertEqual(code, 403)
+        fehler = json.loads(text)
+        self.assertIn("Bedienung", fehler["fehler"])
+        self.assertEqual(fehler["doku"], "/api/handbuch")
+        self.assertIn("klein:latest", self.fake.modelle)
+
+    def test_schreibfenster_geschlossen_verweigert_schreiben(self) -> None:
+        """Zweite Schranke: ohne offenes Fenster antwortet der Dienst mit 403."""
+        werkzeug.schreibfenster_setzen(False)
+        try:
+            code, text = self.ruf(
+                "/api/loeschen",
+                "POST",
+                {
+                    "endpunkt": "fake",
+                    "modell": "klein:latest",
+                    "bestaetigung": "klein:latest",
+                },
+            )
+            self.assertEqual(code, 403)
+            self.assertIn("Schreibfenster", json.loads(text)["fehler"])
+            self.assertIn("klein:latest", self.fake.modelle)
+
+            code, text = self.ruf("/api/schreibfenster")
+            self.assertEqual(code, 200)
+            self.assertEqual(json.loads(text)["an"], False)
+
+            code, text = self.ruf("/api/schreibfenster", "POST", {"an": True})
+            self.assertEqual(code, 200)
+            stand = json.loads(text)
+            self.assertEqual(stand["an"], True)
+            self.assertGreater(stand["rest"], 0)
+        finally:
+            werkzeug.schreibfenster_setzen(True)
 
     def test_loeschen_gesperrt_bei_schreibschutz(self) -> None:
         code, text = self.ruf(
